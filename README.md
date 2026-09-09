@@ -1,4 +1,9 @@
-# 篮球文字模拟器
+# 篮球文字模拟器 · Basketball Text Simulator
+
+<details open>
+<summary>🇨🇳 <b>简体中文</b>（点击标题可折叠）</summary>
+
+<br>
 
 > 纯前端篮球生涯文字模拟游戏。创建你的球员，从高中一路打到退役——逐年推进生涯、应对随机事件、征战赛季赛事、积累财富与荣誉，最终结算一段独一无二的篮球人生。
 
@@ -68,3 +73,81 @@ public/assets/  队徽、奖杯、音效等静态资源
 
 - 无任何第三方服务依赖，不收集数据，构建后完全离线可玩。
 - 游戏内容为架空叙事，不涉及真实球队与球员名称。
+
+</details>
+
+<details>
+<summary>🇺🇸 <b>English</b>（click to expand）</summary>
+
+<br>
+
+> A pure frontend basketball career text simulation game. Create your player and play from high school all the way to retirement — advance season by season, face random events, compete in tournaments, accumulate wealth and honors, and finally settle a one-of-a-kind basketball life.
+
+## Game Content
+
+- **Two backgrounds × two paths**: Start in China (campus / youth academy) or the US (high school → NCAA), and eventually reach the CBA / NBA / EuroLeague.
+- **Random event system**: Training discipline, in-game decisions, business opportunities, injury risks. Events are drawn by career stage and season, and every choice has narrative feedback for both success and failure.
+- **Season competition system**:
+  - US high school: state championship + AAU club league (played every year) + McDonald's All-American / Nike Hoop Summit / Jordan Classic (selected by rating); the star rating system supports non-linear promotion — a standout performance can promote you directly.
+  - China: provincial tournament qualifier → CHBL high school league (preliminary → regional → play-in → national top 8 → finals, **one loss and you're out**) → CHBL All-Star.
+- **Career management**: training focus allocation, real estate / investment / luxury assets, contract negotiation, free agency.
+- **Career archive**: every career is archived automatically, with a summary card poster to revisit and a random seed to copy.
+
+## Tech Stack
+
+React + TypeScript + Vite + Zustand.
+
+**Pure frontend, no backend**: all logic runs in the browser, saves are kept in browser local storage, and it works offline.
+
+## Getting Started
+
+Requires Node.js 20.19+ or 22.12+ (required by Vite).
+
+```bash
+npm install      # install dependencies
+npm run dev      # start the dev server
+npm run build    # build output to dist/
+npm run lint     # lint
+npm test         # type check + all regression suites
+```
+
+## Deployment
+
+```bash
+npm run build
+```
+
+The output in `dist/` is fully static and can be hosted on any static service (Vercel / Netlify / Cloudflare Pages / Nginx, etc.).
+
+> When deploying to a **subpath** (e.g. GitHub Pages at `https://<username>.github.io/<repo>/`), add the matching `base` option in `vite.config.ts`, otherwise static assets will 404.
+
+## Headless Regression
+
+Game logic can be verified without launching a browser — the project ships with regression suites and a batch career simulator:
+
+```bash
+npm test                                        # type check + all regression suites
+npx tsx src/scripts/validate-events.ts          # static validation for event data
+npx tsx src/scripts/simulator/BatchRunner.ts    # batch simulate careers, output CSV / JSON
+npx tsx src/scripts/simulator/ChblCheck.ts      # run a single suite
+```
+
+## Project Structure
+
+```
+src/
+  types/        type definitions
+  config/       local data: teams / colleges / event library / icons / changelog
+  utils/        pure function logic: season advance / event resolution / competition engine / growth / draft / legacy
+  store/        Zustand state layer (thin wrapper) + local persistence
+  components/   UI: main menu / player creation / career hub / retirement / archive / summary card
+  scripts/      headless test bed: simulator scripts + event validation
+public/assets/  static assets: team logos, trophies, audio
+```
+
+## Notes
+
+- No third-party service dependencies, no data collection, fully playable offline after building.
+- All game content is fictional and contains no real team or player names.
+
+</details>
