@@ -134,7 +134,7 @@ export const EVENT_ATTR_DECAY_TIERS = [
 ] as const;
 
 export function getEventAttrCapFactor(player: Player): number {
-  const overshoot = calcOVR(player.attributes) - player.potential;
+  const overshoot = calcOVR(player.attributes, player.position) - player.potential;
   if (overshoot < 0) return 1.0;
   for (const tier of EVENT_ATTR_DECAY_TIERS) {
     if (overshoot < tier.maxOvershoot) return tier.factor;

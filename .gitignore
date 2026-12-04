@@ -34,3 +34,7 @@ event_coverage.json
 .trae/
 .traerules
 skills-lock.json
+
+# 调研产物（第三方站点镜像/截图，勿上传）
+_research/
+_tools/

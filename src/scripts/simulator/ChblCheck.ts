@@ -130,7 +130,7 @@ console.log('\n[⑥ 全链路 advanceSeasonCore + finals condition]');
   p.careerStage = 'highSchool';
   p.currentSeason = 2;
   for (const attr of CORE_ATTRIBUTES) p.attributes[attr] = 70;
-  p.ovr = calcOVR(p.attributes);
+  p.ovr = calcOVR(p.attributes, p.position);
   const res = advanceSeasonCore(p, GAME_CONFIG, {}, true);
   assert((res.player.seasonCompetitions ?? []).some(c => c.competitionId === 'chbl'),
     'advanceSeasonCore 后 seasonCompetitions 含 chbl');

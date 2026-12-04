@@ -453,16 +453,45 @@ export function getBodyBuild(height: number, weight: number, wingspan: number, p
   return { grade, name: buildName, description, effects, potentialBonus, totalScore };
 }
 
-export function calcOVR(attrs: Record<CoreAttribute, number>): number {
-  const weights: Record<CoreAttribute, number> = {
-    shooting: 0.25, finishing: 0.2, athleticism: 0.15,
-    ballControl: 0.15, defense: 0.15, playmaking: 0.1,
-  };
+// ========== 位置权重：OVR 不是"六项求平均" ==========
+// 2026-12-04 可玩性改造（借鉴 Perfect Player 的 OVR_WEIGHTS[pos]）：
+// 旧实现用一套固定权重（投射 .25 / 终结 .20 / 运动 .15 / 持球 .15 / 防守 .15 / 组织 .10），
+// 后果是「练防守和组织」几乎不长 OVR —— 一个防守 99 的中锋 OVR 只有 66，
+// 而投射 99 的得分后卫 OVR 81，玩家自然感觉"属性没在起作用"。
+// 现在按位置给不同的权重：中锋的防守/终结权重高，控卫的持球/组织权重高，
+// 同样总属性预算下，五类球员都能练到接近的 OVR，但比赛里的产出完全不同。
+const POSITION_OVR_WEIGHTS: Record<string, Record<CoreAttribute, number>> = {
+  PG: { shooting: 0.18, finishing: 0.10, athleticism: 0.12, ballControl: 0.22, defense: 0.12, playmaking: 0.26 },
+  SG: { shooting: 0.26, finishing: 0.16, athleticism: 0.14, ballControl: 0.16, defense: 0.16, playmaking: 0.12 },
+  SF: { shooting: 0.20, finishing: 0.20, athleticism: 0.16, ballControl: 0.14, defense: 0.18, playmaking: 0.12 },
+  PF: { shooting: 0.12, finishing: 0.26, athleticism: 0.18, ballControl: 0.08, defense: 0.26, playmaking: 0.10 },
+  C:  { shooting: 0.08, finishing: 0.28, athleticism: 0.16, ballControl: 0.06, defense: 0.30, playmaking: 0.12 },
+};
+
+/** 通用权重（未指定位置时使用，保持与旧版本兼容） */
+const DEFAULT_OVR_WEIGHTS: Record<CoreAttribute, number> = {
+  shooting: 0.25, finishing: 0.2, athleticism: 0.15,
+  ballControl: 0.15, defense: 0.15, playmaking: 0.1,
+};
+
+/**
+ * 计算综合评分（OVR）。
+ * @param attrs    六维属性
+ * @param position 位置（PG/SG/SF/PF/C）。传入后按该位置的权重加权；
+ *                 不传则退回通用权重（测试/历史数据兼容用）。
+ */
+export function calcOVR(attrs: Record<CoreAttribute, number>, position?: string): number {
+  const weights = (position && POSITION_OVR_WEIGHTS[position]) || DEFAULT_OVR_WEIGHTS;
   let ovr = 0;
   for (const attr of Object.keys(weights) as CoreAttribute[]) {
     ovr += attrs[attr] * weights[attr];
   }
   return Math.round(Math.min(99, Math.max(1, ovr)));
+}
+
+/** 该位置的 OVR 权重，供模拟层做"这个属性对这个位置有多重要"的判断 */
+export function getPositionOvrWeights(position: string): Record<CoreAttribute, number> {
+  return POSITION_OVR_WEIGHTS[position] || DEFAULT_OVR_WEIGHTS;
 }
 
 // ========== 财富消耗出口：年薪累进税档 ==========

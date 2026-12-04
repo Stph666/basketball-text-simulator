@@ -123,7 +123,7 @@ const STAGE_TRANSITION_RULES: StageTransitionRule[] = [
       u.isFreeAgent = true;
       u.teamName = '无';
       u.contract = null;
-      u.ovr = calcOVR(u.attributes);
+      u.ovr = calcOVR(u.attributes, u.position);
       const offers = generateFreeAgentOffers(u, true);
       u.teamOffers = offers;
       return {
@@ -160,7 +160,7 @@ const STAGE_TRANSITION_RULES: StageTransitionRule[] = [
       u.teamName = '无';
       u.isFreeAgent = true;
       u.contract = null;
-      u.ovr = calcOVR(u.attributes);
+      u.ovr = calcOVR(u.attributes, u.position);
       const youthOffers = generateFreeAgentOffers(u, true);
       u.teamOffers = youthOffers;
       return {

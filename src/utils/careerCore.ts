@@ -26,6 +26,7 @@ import { applyEventEffect, handleSpecialEventSideEffects } from './careerEffects
 import { updateHsRating, updateReceivedOffers } from './usRecruit';
 import { clonePlayer } from './playerClone';
 import { calculateSeasonAwards } from './careerHonors';
+import { runAwardRaces, type AwardRace } from './awards';
 import { generateNewsBriefing } from './careerBriefing';
 import { handleStageTransition } from './careerTransitions';
 import { calculateDraftPosition, generateCollegeOffers, generateFreeAgentOffers } from './careerOffers';
@@ -67,6 +68,8 @@ export interface AdvanceSeasonCoreResult {
   seasonJustCompleted: boolean;
   newsBriefing: string[];
   seasonHonorsPopup: HonorEntry[] | null;
+  /** 2026-12-05 奖项评选明细（与全联盟一起排名），供 UI 显示"你排第几、差多少分" */
+  awardRaces: AwardRace[] | null;
   retired: boolean;
 }
 
@@ -250,6 +253,7 @@ function buildSeasonResult(
     seasonJustCompleted: false,
     newsBriefing: [],
     seasonHonorsPopup: null,
+    awardRaces: null,
     retired: false,
     ...partial,
   };
@@ -267,6 +271,8 @@ export interface SeasonPipelineResult {
   seasonRecord: SeasonRecord;
   seasonHonors: HonorEntry[];
   newsBriefing: string[];
+  /** 2026-12-05：本赛季奖项评选明细（联盟排名），供 UI 展示"你排第几" */
+  awardRaces: AwardRace[];
 }
 
 export function runSeasonPipeline(player: Player): SeasonPipelineResult {
@@ -315,7 +321,7 @@ export function runSeasonPipeline(player: Player): SeasonPipelineResult {
     updatedPlayer.attributes.athleticism = clamp(updatedPlayer.attributes.athleticism - 2, 1, 99);
   }
 
-  updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+  updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
   // 追踪生涯最高 OVR
   updatedPlayer.peakOvr = Math.max(updatedPlayer.peakOvr || 0, updatedPlayer.ovr);
@@ -339,7 +345,11 @@ export function runSeasonPipeline(player: Player): SeasonPipelineResult {
     updatedPlayer.careerStats.nbaSeasonsPlayed += 1;
   }
 
-  const seasonHonors = calculateSeasonAwards(updatedPlayer, seasonRecord);
+  // 2026-12-05 奖项评选（借鉴 PP）：先和全联盟 500 多人一起排名，再决定给谁奖。
+  // 旧实现是 calculateSeasonAwards 内部直接 random() 掷骰子，玩家看不到竞争过程。
+  // 现在 awards.ts 给出「你排第几 / 前三是谁 / 差多少分」，奖项本身是否获得由名次决定。
+  const awardRaces = runAwardRaces(updatedPlayer, seasonRecord);
+  const seasonHonors = calculateSeasonAwards(updatedPlayer, seasonRecord, awardRaces);
   if (seasonHonors.length > 0) {
     updatedPlayer.honors = [...updatedPlayer.honors, ...seasonHonors];
   }
@@ -452,7 +462,7 @@ export function runSeasonPipeline(player: Player): SeasonPipelineResult {
   // 休赛期恢复
   updatedPlayer.stamina = clamp(updatedPlayer.stamina + 25, 0, 100);
 
-  return { player: updatedPlayer, seasonRecord, seasonHonors, newsBriefing };
+  return { player: updatedPlayer, seasonRecord, seasonHonors, newsBriefing, awardRaces };
 }
 
 export function advanceSeasonCore(
@@ -478,7 +488,7 @@ export function advanceSeasonCore(
   }
 
   // ========== 1. 正常赛季推进（赛季内流水线已抽到 runSeasonPipeline） ==========
-  const { player: updatedPlayer, seasonRecord, seasonHonors, newsBriefing } = runSeasonPipeline(player);
+  const { player: updatedPlayer, seasonRecord, seasonHonors, newsBriefing, awardRaces } = runSeasonPipeline(player);
 
   // 赛季主体赛事（进程驱动里程碑基座）：规划本季征战的赛事。
   // 美高路线一季含两个：冬季·州锦标赛 + 夏季·AAU 俱乐部联赛（均为"肯定能打"的比赛）。
@@ -501,6 +511,7 @@ export function advanceSeasonCore(
       seasonJustCompleted: true,
       newsBriefing,
       seasonHonorsPopup: seasonHonors.length > 0 ? seasonHonors : null,
+      awardRaces: awardRaces.length > 0 ? awardRaces : null,
       retired: true,
     });
   }
@@ -527,6 +538,7 @@ export function advanceSeasonCore(
       seasonJustCompleted: true,
       newsBriefing,
       seasonHonorsPopup: seasonHonors.length > 0 ? seasonHonors : null,
+      awardRaces: awardRaces.length > 0 ? awardRaces : null,
     });
   }
 
@@ -551,6 +563,7 @@ export function advanceSeasonCore(
       seasonJustCompleted: true,
       newsBriefing,
       seasonHonorsPopup: seasonHonors.length > 0 ? seasonHonors : null,
+      awardRaces: awardRaces.length > 0 ? awardRaces : null,
     });
   }
 
@@ -777,7 +790,7 @@ export function resolveEventCore(
     penaltyApplied = true;
   }
 
-  updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+  updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
   // 生成效果描述
   const effectDescs: string[] = [];

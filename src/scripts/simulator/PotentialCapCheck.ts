@@ -30,7 +30,7 @@ function makePlayer(potential: number, ovrTarget: number) {
   const p = createTestPlayer();
   p.potential = potential;
   for (const attr of CORE_ATTRIBUTES) p.attributes[attr] = ovrTarget;
-  p.ovr = calcOVR(p.attributes);
+  p.ovr = calcOVR(p.attributes, p.position);
   return p;
 }
 

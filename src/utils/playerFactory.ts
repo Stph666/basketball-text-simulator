@@ -31,6 +31,14 @@ export interface CreatePlayerInput {
   preset?: { potential: number; growthArchetype: GrowthArchetype };
   /** 本段生涯随机种子（2026-12-04 种子闭环）；由 store 播种后回填，仅用于存档与展示 */
   seed?: string;
+  /**
+   * 建号模式（2026-12-04 经典模式）：
+   * · 'custom'（默认）= 自建：用身高/臂展/体重/出身算出属性与潜力；
+   * · 'classic'       = 抽卡：属性与潜力来自抽到的球员卡，其余（出身/家庭/路线）仍走同一套规则。
+   */
+  buildMode?: 'custom' | 'classic';
+  /** 经典模式抽到的六维（buildMode==='classic' 时必须传） */
+  classicAttributes?: Record<CoreAttribute, number>;
 }
 
 /** 美国高中路线初始属性额外加成（美国球员起点更高） */
@@ -162,8 +170,12 @@ export function createInitialPlayer(input: CreatePlayerInput): Player {
   const isUsaHs = origin.region === 'usa' && !!highSchool;
 
   const bodyBuild = getBodyBuild(height, weight, wingspan, position.id);
-  const attributes = computeInitialAttributes({ origin, position, family, highSchool, youthClub }, bodyBuild, true);
-  const ovr = calcOVR(attributes);
+  // 经典模式：属性完全来自抽卡结果（抽到什么就是什么），不叠出身/家庭加成，
+  // 否则"抽卡"会被家底抹平，两种模式就没有区别了。出身仍影响财富、名气、文化分。
+  const attributes = input.buildMode === 'classic' && input.classicAttributes
+    ? { ...input.classicAttributes }
+    : computeInitialAttributes({ origin, position, family, highSchool, youthClub }, bodyBuild, true);
+  const ovr = calcOVR(attributes, position.id);
 
   const metaAttributes: Record<MetaAttribute, number> = {
     // 2026-12-04 出身接线：connectionBonus（人脉）此前是死属性——只在创建页显示，零处参与计算。

@@ -55,7 +55,7 @@ function simOvr(p: Player, fromAge: number, toAge: number): number[] {
     c.age = age;
     const { attrs } = calculateGrowth(c);
     c.attributes = attrs;
-    c.ovr = calcOVR(c.attributes);
+    c.ovr = calcOVR(c.attributes, c.position);
     ovrs.push(c.ovr);
   }
   return ovrs;
@@ -153,7 +153,7 @@ console.log('\n[⑦ 衰退属性差异]');
       const p = makePro(createTestPlayer());
       p.age = 32;
       for (const a of CORE_ATTRIBUTES) p.attributes[a] = 80;
-      p.ovr = calcOVR(p.attributes);
+      p.ovr = calcOVR(p.attributes, p.position);
       const { attrs } = calculateGrowth(p);
       sum += p.attributes[attr] - attrs[attr];
     }
@@ -176,7 +176,7 @@ console.log('\n[⑧ 38 岁崩塌保留]');
       const p = makePro(createTestPlayer());
       p.age = age;
       for (const attr of CORE_ATTRIBUTES) p.attributes[attr] = 80;
-      p.ovr = calcOVR(p.attributes);
+      p.ovr = calcOVR(p.attributes, p.position);
       const { attrs } = calculateGrowth(p);
       sum += p.attributes.athleticism - attrs.athleticism;
     }

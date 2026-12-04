@@ -27,7 +27,7 @@ function makeUsHs(season = 2): Player {
   p.careerStage = 'highSchool';
   p.currentSeason = season;
   for (const attr of CORE_ATTRIBUTES) p.attributes[attr] = 64;
-  p.ovr = calcOVR(p.attributes);
+  p.ovr = calcOVR(p.attributes, p.position);
   p.usRecruit = { ...createUsRecruit(), unlockedStar: 2 };
   return p;
 }

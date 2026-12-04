@@ -47,7 +47,7 @@ function makeMockPlayer(stage: CareerStage): Player {
   for (const k of Object.keys(p.attributes) as (keyof typeof p.attributes)[]) {
     p.attributes[k] = 80;
   }
-  p.ovr = calcOVR(p.attributes);
+  p.ovr = calcOVR(p.attributes, p.position);
   p.metaAttributes.fame = 90;
   p.metaAttributes.morale = 80;
   p.metaAttributes.purity = 80;

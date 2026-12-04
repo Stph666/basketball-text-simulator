@@ -424,7 +424,7 @@ export const CareerHub: React.FC = () => {
     stageTransition, draftResult, showDraft, showFreeAgency,
     seasonJustCompleted, seasonResult,
     showCollegeOffers, showCbaYouth,
-    newsBriefing, seasonHonorsPopup,
+    newsBriefing, seasonHonorsPopup, awardRaces,
     startCareer, advanceSeason, handleDraft,
     acceptOffer, setScreen, handleFreeAgency,
     acceptCollegeOffer, acceptCollegeOfferById, setVerbalCommitment, clearVerbalCommitment,
@@ -435,7 +435,7 @@ export const CareerHub: React.FC = () => {
     stageTransition: s.stageTransition, draftResult: s.draftResult, showDraft: s.showDraft, showFreeAgency: s.showFreeAgency,
     seasonJustCompleted: s.seasonJustCompleted, seasonResult: s.seasonResult,
     showCollegeOffers: s.showCollegeOffers, showCbaYouth: s.showCbaYouth,
-    newsBriefing: s.newsBriefing, seasonHonorsPopup: s.seasonHonorsPopup,
+    newsBriefing: s.newsBriefing, seasonHonorsPopup: s.seasonHonorsPopup, awardRaces: s.awardRaces,
     startCareer: s.startCareer, advanceSeason: s.advanceSeason, handleDraft: s.handleDraft,
     acceptOffer: s.acceptOffer, setScreen: s.setScreen, handleFreeAgency: s.handleFreeAgency,
     acceptCollegeOffer: s.acceptCollegeOffer, acceptCollegeOfferById: s.acceptCollegeOfferById,
@@ -482,6 +482,50 @@ export const CareerHub: React.FC = () => {
                 <div key={i} className="honors-item">{h.title}</div>
               ))}
             </div>
+            {/* 2026-12-05 奖项评选明细：告诉你"在和谁争、差多少分"，
+                而不是只丢一个结果。借鉴 PP 的全联盟排名揭晓节奏。 */}
+            {awardRaces && awardRaces.length > 0 && (
+              <div style={{ marginTop: 14, textAlign: 'left' }}>
+                <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 6 }}>
+                  本赛季联盟评选（共 {awardRaces[0]?.poolSize ?? 0} 名候选人）
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  {awardRaces.map(r => {
+                    const inRace = r.userRank > 0;
+                    const topGap = r.top[0] && !r.top[0].isUser
+                      ? +(r.top[0].score - r.userScore).toFixed(1)
+                      : 0;
+                    return (
+                      <div key={r.key} style={{
+                        display: 'flex', alignItems: 'center', gap: 8,
+                        padding: '6px 9px', borderRadius: 8,
+                        background: r.won ? 'rgba(255, 200, 60, 0.16)' : 'rgba(255,255,255,0.05)',
+                        border: r.won ? '1px solid rgba(255, 200, 60, 0.45)' : '1px solid transparent',
+                      }}>
+                        <span style={{ fontSize: 12, width: 84, opacity: 0.85 }}>{r.label}</span>
+                        <span style={{
+                          fontSize: 12, fontWeight: 700,
+                          color: r.won ? '#ffd166' : inRace ? 'var(--text)' : 'rgba(255,255,255,0.35)',
+                        }}>
+                          {inRace ? `第 ${r.userRank} 名` : '未进榜'}
+                        </span>
+                        {inRace && topGap > 0 && (
+                          <span style={{ fontSize: 11, opacity: 0.55 }}>
+                            距榜首 {topGap} 分
+                          </span>
+                        )}
+                        {r.won && <span style={{ fontSize: 11, color: '#ffd166' }}>· 获奖</span>}
+                        {r.top[0] && (
+                          <span style={{ fontSize: 11, opacity: 0.45, marginLeft: 'auto' }}>
+                            榜首 {r.top[0].name}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <button className="btn btn-primary btn-lg" onClick={dismissSeasonHonors}>确认</button>
           </div>
         </div>

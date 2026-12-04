@@ -48,7 +48,7 @@ export function createTestPlayer(
     }
   }
 
-  const ovr = calcOVR(attributes);
+  const ovr = calcOVR(attributes, position.id);
 
   const metaAttributes: Record<MetaAttribute, number> = {
     fame: 25 + (family.metaBonuses.fame || 0),

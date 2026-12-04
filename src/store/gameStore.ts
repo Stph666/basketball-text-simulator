@@ -4,6 +4,7 @@ import type {
   GameEvent, SeasonRecord, GameConfig,
   TrainingFocusCategory,
 } from '../types';
+import type { AwardRace } from '../utils/awards';
 import {
   GAME_CONFIG,
   CBA_TEAMS,
@@ -95,6 +96,8 @@ export interface GameState {
   // 新闻简报
   newsBriefing: string[];
   seasonHonorsPopup: import('../types').HonorEntry[] | null;
+  /** 2026-12-05 奖项评选明细：和全联盟一起排名后的结果 */
+  awardRaces: AwardRace[] | null;
   // 事件触发次数追踪（用于 maxTriggersPerCareer 校验）
   eventTriggerCounts: Record<string, number>;
   // 本段生涯的随机种子（2026-12-04 种子闭环：可复制、可复现；archived 时写入档案）
@@ -182,6 +185,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   trainingFocus: { skills: 25, athleticism: 25, defense: 25, rest: 25 },
   newsBriefing: [],
   seasonHonorsPopup: null,
+  awardRaces: null,
   eventTriggerCounts: {},
   runSeed: '',
   pendingSeed: null,
@@ -216,6 +220,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       trainingFocus: { skills: 25, athleticism: 25, defense: 25, rest: 25 },
       newsBriefing: [],
       seasonHonorsPopup: null,
+      awardRaces: null,
       eventTriggerCounts: {},
     });
   },
@@ -302,6 +307,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       showCbaYouth: false,
       newsBriefing: [],
       seasonHonorsPopup: null,
+      awardRaces: null,
       lastEventResult: null,
       notification: null,
       runSeed,
@@ -408,6 +414,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonJustCompleted: result.seasonJustCompleted,
       newsBriefing: result.newsBriefing,
       seasonHonorsPopup: result.seasonHonorsPopup,
+      awardRaces: result.awardRaces,
       draftResult: null,
     });
   },
@@ -552,6 +559,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonJustCompleted: false,
       seasonResult: null,
       seasonHonorsPopup: null,
+      awardRaces: null,
       notification: '你在单招体考中出现严重失误，与心仪的名校失之交臂，最终去了一所野鸡大学，从此寂寂无名。',
     });
     // 生涯结束：清档，避免主菜单残留"继续生涯"
@@ -580,7 +588,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     // 青训签约金
     updatedPlayer.wealth += 30000;
 
-    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
     set({
       player: updatedPlayer,
@@ -610,7 +618,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       updatedPlayer.draftPosition = null;
       updatedPlayer.isFreeAgent = true;
       updatedPlayer.teamName = '';
-      updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+      updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
       // 关键修复：必须填充 teamOffers，否则 renderFreeAgency 因空数组 return null 卡死
       const offers = generateFreeAgentOffers(updatedPlayer);
@@ -655,7 +663,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     updatedPlayer.wealth += updatedPlayer.contract.salaryPerYear;
     updatedPlayer.hasBirdRights = false;
-    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
     applyDraftFameBonus(updatedPlayer, draft.position);
 
@@ -746,7 +754,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     updatedPlayer.isFreeAgent = false;
     updatedPlayer.wealth += offer.salary;
     updatedPlayer.hasBirdRights = false;
-    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
     // 生命周期补丁：签约进入职业联赛（含 NBA）时立即刷新标签，确保正确打上 TAG_ROOKIE/TAG_SUPERSTAR/TAG_VETERAN
     updatedPlayer.tags = calculatePlayerTags(updatedPlayer);
@@ -807,6 +815,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonJustCompleted: false,
       seasonResult: null,
       seasonHonorsPopup: null,
+      awardRaces: null,
       notification: '你的职业生涯已经结束。感谢你为篮球付出的一切！',
     });
     // 生涯结束：清档，避免主菜单残留"继续生涯"
@@ -848,6 +857,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonJustCompleted: false,
       seasonResult: null,
       seasonHonorsPopup: null,
+      awardRaces: null,
       notification: '篮球别打了，书也别读了，打螺丝去吧。',
     });
     clearSave();

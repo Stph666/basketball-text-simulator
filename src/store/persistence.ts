@@ -10,6 +10,7 @@
 
 import type { GameState } from './gameStore';
 import { EVENT_LIBRARY } from '../config/events';
+import type { AwardRace } from '../utils/awards';
 
 export const SAVE_KEY = 'basketball-career-sim:save';
 export const SAVE_VERSION = 1;
@@ -36,6 +37,8 @@ interface SaveSlice {
   draftResult: GameState['draftResult'];
   newsBriefing: GameState['newsBriefing'];
   seasonHonorsPopup: GameState['seasonHonorsPopup'];
+  /** 2026-12-05 奖项评选明细（可选，老存档没有这个字段时按 null 处理） */
+  awardRaces?: AwardRace[] | null;
   stageTransition: boolean;
   notification: GameState['notification'];
   // 事件以 id 形式保存，读档时重建
@@ -79,6 +82,7 @@ export function pickSaveSlice(state: GameState): SaveSlice {
     draftResult: state.draftResult,
     newsBriefing: state.newsBriefing,
     seasonHonorsPopup: state.seasonHonorsPopup,
+    awardRaces: state.awardRaces ?? null,
     stageTransition: state.stageTransition,
     notification: state.notification,
     yearEventIds,
@@ -110,6 +114,7 @@ export function applySaveSlice(slice: SaveSlice): Partial<GameState> {
     draftResult: slice.draftResult,
     newsBriefing: slice.newsBriefing,
     seasonHonorsPopup: slice.seasonHonorsPopup,
+    awardRaces: slice.awardRaces ?? null,
     stageTransition: slice.stageTransition,
     notification: slice.notification,
     yearEvents,

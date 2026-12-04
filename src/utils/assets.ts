@@ -24,7 +24,7 @@ export function applyCollegeEnrollment(player: Player, offer: CollegeOffer): Pla
       }
     }
   }
-  p.ovr = calcOVR(p.attributes);
+  p.ovr = calcOVR(p.attributes, p.position);
   if (offer.scholarship) p.wealth += 50000;
   return p;
 }
