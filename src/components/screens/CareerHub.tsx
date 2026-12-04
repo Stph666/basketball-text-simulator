@@ -502,22 +502,25 @@ export const CareerHub: React.FC = () => {
                         background: r.won ? 'rgba(255, 200, 60, 0.16)' : 'rgba(255,255,255,0.05)',
                         border: r.won ? '1px solid rgba(255, 200, 60, 0.45)' : '1px solid transparent',
                       }}>
-                        <span style={{ fontSize: 12, width: 84, opacity: 0.85 }}>{r.label}</span>
+                        <span style={{ fontSize: 12, width: 96, flexShrink: 0, opacity: 0.85, whiteSpace: 'nowrap' }}>{r.label}</span>
                         <span style={{
-                          fontSize: 12, fontWeight: 700,
+                          fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
                           color: r.won ? '#ffd166' : inRace ? 'var(--text)' : 'rgba(255,255,255,0.35)',
                         }}>
-                          {inRace ? `第 ${r.userRank} 名` : '未进榜'}
+                          {inRace ? `#${r.userRank}` : '未进榜'}
                         </span>
                         {inRace && topGap > 0 && (
-                          <span style={{ fontSize: 11, opacity: 0.55 }}>
-                            距榜首 {topGap} 分
+                          <span style={{ fontSize: 11, opacity: 0.55, whiteSpace: 'nowrap' }}>
+                            差 {topGap} 分
                           </span>
                         )}
-                        {r.won && <span style={{ fontSize: 11, color: '#ffd166' }}>· 获奖</span>}
+                        {r.won && <span style={{ fontSize: 11, color: '#ffd166', whiteSpace: 'nowrap' }}>获奖</span>}
                         {r.top[0] && (
-                          <span style={{ fontSize: 11, opacity: 0.45, marginLeft: 'auto' }}>
-                            榜首 {r.top[0].name}
+                          <span style={{
+                            fontSize: 11, opacity: 0.45, marginLeft: 'auto', minWidth: 0,
+                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                          }}>
+                            {r.top[0].name}
                           </span>
                         )}
                       </div>
