@@ -87,6 +87,7 @@ export function createTestPlayer(
     teamName: highSchool.name,
     collegeName: '',
     wealth: 50000,
+    careerEarnings: 0,
     retirementFund: 0,
     marketValue: 100000,
     careerStats: {

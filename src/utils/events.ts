@@ -100,8 +100,11 @@ const RARITY_GATE: Record<EventRarity, number> = {
   common: 1.0,
   uncommon: 0.85,
   rare: 0.5,
-  epic: 0.25,
-  legendary: 0.12,
+  epic: 0.28,
+  // 2026-12-04 可玩性改造（反馈 #10）：legendary 从 0.12 提到 0.18。
+  // 旧值叠加严苛 condition 后，全库 2 条 legendary 潜力事件在 150 段生涯里只出现 1 次，
+  // 玩家完全感知不到"稀有事件改变命运"的存在感。
+  legendary: 0.18,
 };
 
 /** 单次抽取的尝试上限，防止极端情况下死循环 */

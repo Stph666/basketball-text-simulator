@@ -40,6 +40,10 @@ export const HS_RECRUIT_EVENTS: GameEvent[] = [
         effects: [
           { type: 'meta', target: 'discipline', value: 4, feedback: '你沉稳的处事方式赢得了招募官的尊重，他们认为你是个可塑之才。' },
           { type: 'meta', target: 'fame', value: 5, feedback: '虽然低调，但这份 Offer 本身已足够让周边球探把你列入重点观察名单。' },
+          // 2026-12-04 可玩性改造（反馈 #13）：原来这条只有名气/纪律，选它等于没选。
+          // 埋头打磨技术，就该在技术上留下痕迹。
+          { type: 'attr', target: 'shooting', value: 3, feedback: '整个夏天你把自己关在球馆里加练，出手弧线肉眼可见地更高了。' },
+          { type: 'attr', target: 'ballControl', value: 2, feedback: '运球节奏在无人防守的重复里变得更稳，失误开始变少。' },
         ],
       },
     ],
@@ -83,6 +87,9 @@ export const HS_RECRUIT_EVENTS: GameEvent[] = [
         effects: [
           { type: 'meta', target: 'discipline', value: 5, feedback: '你对待名校邀约的平常心让招募官确信你不会被名声冲昏头脑。' },
           { type: 'meta', target: 'fame', value: 6, feedback: '即便低调，蓝血名校的认可本身就是一记重磅背书。' },
+          // 2026-12-04：补硬收益，避免「只有名气」的空选择
+          { type: 'attr', target: 'defense', value: 3, feedback: '在蓝血名校的对抗训练里，你的防守脚步被磨得又快又扎实。' },
+          { type: 'attr', target: 'playmaking', value: 2, feedback: '和同龄顶级球员一起打球，你的传球视野被彻底打开。' },
         ],
       },
     ],

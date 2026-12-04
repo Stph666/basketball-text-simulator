@@ -24,7 +24,7 @@ import { createInitialPlayer } from '../utils/playerFactory';
 import type { CreatePlayerInput } from '../utils/playerFactory';
 import { calculateRookieSalary, applyDraftFameBonus } from '../utils/offers';
 import {
-  applyCollegeEnrollment, investRetirementFund, purchaseAsset, calculateAssetRefund,
+  applyCollegeEnrollment, investRetirementFund, purchaseAsset, calculateAssetRefund, getAssetLockState,
 } from '../utils/assets';
 
 // 财富展示（DECOUPLING 批1：统一收敛到 utils/format.formatWealth）
@@ -906,8 +906,18 @@ export const useGameStore = create<GameState>((set, get) => ({
     // 已拥有，不可重复购买
     if (player.assets.some(a => a.id === assetId)) return;
 
+    // 2026-12-04 可玩性改造（反馈 #4）：解锁门槛校验（赛季/名气/生涯薪资）
+    const lock = getAssetLockState(player, assetDef);
+    if (!lock.unlocked) {
+      set({ notification: `「${assetDef.name}」尚未解锁：需要 ${lock.reason}。` });
+      return;
+    }
+
     // 资金不足
-    if (player.wealth < assetDef.upfrontCost) return;
+    if (player.wealth < assetDef.upfrontCost) {
+      set({ notification: `资金不足，无法购买「${assetDef.name}」。` });
+      return;
+    }
 
     const updatedPlayer = purchaseAsset(player, assetDef);
 

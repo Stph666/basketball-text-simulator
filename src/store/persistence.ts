@@ -23,6 +23,8 @@ const RESUMABLE_SCREENS: ReadonlyArray<GameState['screen']> = ['mainMenu', 'care
 interface SaveSlice {
   player: GameState['player'];
   eventTriggerCounts: GameState['eventTriggerCounts'];
+  /** 本段生涯随机种子（2026-12-04）：持久化后重启仍能显示/复制种子 */
+  runSeed: string;
   trainingFocus: GameState['trainingFocus'];
   screen: GameState['screen'];
   showDraft: boolean;
@@ -65,6 +67,7 @@ export function pickSaveSlice(state: GameState): SaveSlice {
   return {
     player: state.player,
     eventTriggerCounts: state.eventTriggerCounts,
+    runSeed: state.runSeed ?? '',
     trainingFocus: state.trainingFocus,
     screen: RESUMABLE_SCREENS.includes(state.screen) ? state.screen : 'mainMenu',
     showDraft: state.showDraft,
@@ -95,6 +98,7 @@ export function applySaveSlice(slice: SaveSlice): Partial<GameState> {
   return {
     player: slice.player,
     eventTriggerCounts: slice.eventTriggerCounts,
+    runSeed: slice.runSeed ?? '',
     trainingFocus: slice.trainingFocus,
     screen: RESUMABLE_SCREENS.includes(slice.screen) ? slice.screen : 'mainMenu',
     showDraft: slice.showDraft,

@@ -300,6 +300,8 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         { type: 'meta', target: 'health', value: 7, feedback: '你在训练馆里独自加练了三周，把整季积攒的酸痛一点点清掉。季后赛首场，你的腿是新的。' },
         { type: 'meta', target: 'stamina', value: 6, feedback: '当别人带着八十二场的疲惫进季后赛时，你只带了七十场。' },
         { type: 'meta', target: 'morale', value: 3, feedback: '第一轮你打出了生涯最好的一组数据，没人再提轮休那件事。' },
+        // 2026-12-04：轮休的直接意义就是季后赛更有力气，把它变成真机制（季后赛场次加成）
+        { type: 'playoff_boost', target: 'playoff', value: 0.08, feedback: '赛程表上你少打了三场，进入季后赛时体能储备明显更厚。' },
       ],
       failureEffects: [
         { type: 'meta', target: 'fame', value: -5, feedback: '联盟开出了罚单，主场球迷举着"退票"的牌子拍照。你成了那个"不肯为球迷打球"的人。' },
@@ -317,6 +319,7 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         { type: 'meta', target: 'fame', value: 6, feedback: '你打了十九分钟，拿下十四分，然后在全场起立鼓掌中被换下。最后一个主场的这十九分钟，比数据重要。' },
         { type: 'meta', target: 'morale', value: 4, feedback: '散场时有个小孩举着你签名的球，笑得比赢了球还开心。你想，这就够了。' },
         { type: 'meta', target: 'health', value: 2, feedback: '时间控制得刚好，既给了交代也没透支。' },
+        { type: 'meta', target: 'marketability', value: 2, feedback: '这段"老将谢幕"的短视频在赛后刷屏，品牌方很喜欢这个叙事。' },
       ],
       failureEffects: [
         { type: 'meta', target: 'health', value: -4, feedback: '第二节一次寻常的落地，你的脚踝崴了一下。为了十九分钟，差点搭上整个季后赛。' },

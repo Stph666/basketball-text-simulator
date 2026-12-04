@@ -440,7 +440,17 @@ export function getBodyBuild(height: number, weight: number, wingspan: number, p
     effects.finishing = (effects.finishing || 0) - 1;
   }
 
-  return { grade, name: buildName, description, effects };
+  // 建模对潜力的直接影响（2026-12-04 可玩性改造）
+  // 之前 grade 只是 UI 上的一句评语，S 级身形和 D 级身形在数值上毫无区别，
+  // 玩家凭身高臂展精心捏人却换不来任何成长上限收益 —— 这是"评级与实际表现脱节"的根因。
+  // 现在把综合分直接折成潜力：S 级 +10、D 级 -8，两端相差 18 点，足以改变整条生涯的天花板。
+  const potentialBonus = totalScore >= 0.9 ? 10
+    : totalScore >= 0.5 ? 6
+    : totalScore >= 0.2 ? 2
+    : totalScore >= -0.1 ? -2
+    : -8;
+
+  return { grade, name: buildName, description, effects, potentialBonus, totalScore };
 }
 
 export function calcOVR(attrs: Record<CoreAttribute, number>): number {
@@ -474,7 +484,12 @@ export const RETIREMENT_FUND_RATE = 0.05; // 年化 5%
 // ========== 可用资产库（带持续维护 / 现金流） ==========
 // 金额单位：元。展示时由 formatWealth 转为万/亿。
 export const AVAILABLE_ASSETS: Asset[] = [
-  // ---- 训练类：减缓身体衰退 ----
+  // ===== 2026-12-04 可玩性改造（反馈 #4/#5）：资产不再是"有钱就能一次性买完的清单" =====
+  // 每件资产都挂了 unlockSeason / unlockFame / unlockCareerEarnings 门槛：
+  //   1) 生涯早期只能买训练师，中段才能买房产，奢侈品必须靠打出身价；
+  //   2) 大件资产要求"生涯累计薪资"，把真实合同与消费绑在一起；
+  //   3) 不同品类给不同机制收益（衰退/成长/士气/名气/现金流），不再是"全都加士气"。
+  // ---- 训练类：减缓身体衰退 + 加成日常训练 ----
   {
     id: 'trainer_basic',
     name: '常规私人训练师',
@@ -483,25 +498,34 @@ export const AVAILABLE_ASSETS: Asset[] = [
     desc: '聘请专业训练师定制计划，轻度延缓身体机能衰退。',
     type: 'trainer',
     effectValue: 0.9, // 衰退系数 0.9（减缓 10%）
+    unlockSeason: 0,
+    perkDesc: '身体衰退速度 -10%',
   },
   {
     id: 'trainer_elite',
     name: '顶级私人训练师',
     upfrontCost: 3_000_000,
     annualCost: 2_500_000,
-    desc: '配备NBA级别的私人训练团队，定制科学训练计划，大幅延缓身体衰退。',
+    desc: '配备NBA级别的私人训练团队，定制科学训练计划，大幅延缓身体衰退，并让日常训练收益提升。',
     type: 'trainer',
     effectValue: 0.8, // 衰退系数 0.8（减缓 20%）
+    unlockSeason: 2,
+    unlockFame: 25,
+    perkDesc: '身体衰退速度 -20%，训练收益 +8%',
   },
   {
     id: 'facility_private',
     name: '私人训练基地',
     upfrontCost: 8_000_000,
     annualCost: 1_500_000,
-    desc: '自建专业训练设施，不仅显著延缓衰退，还提供小幅属性成长空间。',
+    desc: '自建专业训练设施，不仅显著延缓衰退，还提供额外属性成长空间。',
     type: 'facility',
     effectValue: 0.7, // 衰退系数 0.7（减缓 30%）
     dividend: 0,
+    unlockSeason: 4,
+    unlockFame: 45,
+    unlockCareerEarnings: 20_000_000,
+    perkDesc: '身体衰退速度 -30%，训练收益 +15%',
   },
   // ---- 豪宅：恢复士气 ----
   {
@@ -512,8 +536,12 @@ export const AVAILABLE_ASSETS: Asset[] = [
     desc: '坐落于洛杉矶的顶级豪宅，附带私人泳池与篮球场，每赛季自动恢复士气。',
     type: 'mansion',
     effectValue: 15,
+    unlockSeason: 6,
+    unlockFame: 70,
+    unlockCareerEarnings: 80_000_000,
+    perkDesc: '每赛季士气 +15',
   },
-  // ---- 青训基金：名气加成（修正原"分红"谎称，改为真实名气 + 小额分红） ----
+  // ---- 青训基金：名气加成 + 分红 ----
   {
     id: 'investment_fund',
     name: '篮球青训基金',
@@ -523,6 +551,9 @@ export const AVAILABLE_ASSETS: Asset[] = [
     type: 'investment',
     effectValue: 5,        // 名气 +5/年
     dividend: 300_000,     // 分红 30万/年（真实返现）
+    unlockSeason: 3,
+    unlockFame: 40,
+    perkDesc: '每赛季名气 +5，分红 30万/年',
   },
   // ---- 房产投资组合：租金分红（可出售） ----
   {
@@ -535,6 +566,8 @@ export const AVAILABLE_ASSETS: Asset[] = [
     effectValue: 0,
     dividend: 500_000,     // 分红 50万/年
     sellable: true,
+    unlockSeason: 1,
+    perkDesc: '租金 50万/年（可出售回收 70%）',
   },
   {
     id: 'realestate_villa',
@@ -546,6 +579,10 @@ export const AVAILABLE_ASSETS: Asset[] = [
     effectValue: 0,
     dividend: 1_500_000,   // 分红 150万/年
     sellable: true,
+    unlockSeason: 5,
+    unlockFame: 55,
+    unlockCareerEarnings: 50_000_000,
+    perkDesc: '租金 150万/年（可出售回收 70%）',
   },
   // ---- 社交奢侈品：名气/士气增益 ----
   {
@@ -557,6 +594,9 @@ export const AVAILABLE_ASSETS: Asset[] = [
     type: 'luxury',
     effectValue: 8,        // 名气 +8
     dividend: 0,
+    unlockSeason: 2,
+    unlockFame: 30,
+    perkDesc: '每赛季名气 +8',
   },
   {
     id: 'luxury_yacht',
@@ -567,8 +607,63 @@ export const AVAILABLE_ASSETS: Asset[] = [
     type: 'luxury',
     effectValue: 15,       // 名气 +15
     dividend: 0,
+    unlockSeason: 7,
+    unlockFame: 75,
+    unlockCareerEarnings: 100_000_000,
+    perkDesc: '每赛季名气 +15，士气 +5',
+  },
+  // ---- 巅峰荣誉：生涯成就后才解锁的"传奇资产"（长期目标） ----
+  {
+    id: 'legacy_academy',
+    name: '个人篮球学院',
+    upfrontCost: 60_000_000,
+    annualCost: 3_000_000,
+    desc: '以自己的名字命名一所篮球学院，为家乡培养下一代。这是只有顶级球星才买得起的传世资产：名气与士气常年高位，退役时计入传奇评分。',
+    type: 'investment',
+    effectValue: 12,       // 名气 +12/年
+    dividend: 2_000_000,   // 分红 200万/年
+    unlockSeason: 9,
+    unlockFame: 88,
+    unlockCareerEarnings: 250_000_000,
+    perkDesc: '每赛季名气 +12、士气 +8，分红 200万/年；退役时传奇评分 +800',
   },
   // ---- 退役规划基金：玩家主动投入，退役返还（单独 retirementFund 累计） ----
+  // ---- 早期消费出口（2026-12-04 可玩性改造，反馈 #3「初始财富前期没有用途」） ----
+  // 定位：这几件是"小钱能办的事"，让开局的几万块和第一份新秀合同有地方花，
+  // 也让玩家在还没有大合同的时候就能体验到"花钱换成长"的决策。
+  {
+    id: 'nutritionist',
+    name: '私人营养师',
+    desc: '整个赛季定制饮食与恢复方案。花的是小钱，换的是一整年更低的伤病与更稳的体力。',
+    type: 'trainer',
+    upfrontCost: 0,
+    annualCost: 30_000,
+    effectValue: 0.95,     // 衰退系数 0.95（减缓 5%）
+    unlockSeason: 0,
+    perkDesc: '身体衰退 -5%，体力恢复更稳（很便宜）',
+  },
+  {
+    id: 'shooting_coach',
+    name: '投篮私教',
+    desc: '每周三次的投篮课。对职业生涯早期的投射成长有实打实的帮助。',
+    type: 'trainer',
+    upfrontCost: 0,
+    annualCost: 60_000,
+    effectValue: 0.94,
+    unlockSeason: 0,
+    perkDesc: '身体衰退 -6%，投射训练更有效',
+  },
+  {
+    id: 'home_gym',
+    name: '家庭健身房',
+    desc: '把家里一间房改成训练室。不贵，但从此休赛期不用抢球馆。',
+    type: 'facility',
+    upfrontCost: 200_000,
+    annualCost: 10_000,
+    effectValue: 0.97,
+    unlockSeason: 0,
+    perkDesc: '身体衰退 -3%，训练收益 +3%',
+  },
   {
     id: 'retirement_fund',
     name: '退役规划基金',
@@ -578,5 +673,7 @@ export const AVAILABLE_ASSETS: Asset[] = [
     type: 'retirement',
     effectValue: 0,
     dividend: 0,
+    unlockSeason: 0,
+    perkDesc: '年化 5% 复利，退役返还',
   },
 ];

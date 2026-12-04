@@ -164,6 +164,10 @@ export const CROSS_STAGE_EVENTS: GameEvent[] = [
           { type: 'meta', target: 'purity', value: 4, feedback: '你在休赛期日复一日地挥汗如雨，自律与专注让你收获了实打实的球技蜕变！' },
           { type: 'meta', target: 'morale', value: 3, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
           { type: 'meta', target: 'health', value: -5, feedback: '高强度的休赛期训练消耗了你的部分体能储备。' }, // 合理的训练消耗
+          // 2026-12-04 可玩性改造（反馈 #13）：这个事件每段生涯稳定触发 3 次，是老玩家最熟悉的一屏，
+          // 但两条分支只给士气/健康/纯粹三种软数值，选完没有任何"我练到了"的实感，必须补硬收益。
+          { type: 'attr', target: 'shooting', value: 2, feedback: '一个夏天四千次出手之后，你的投篮手型定型了，接球就能起。' },
+          { type: 'attr', target: 'athleticism', value: 2, feedback: '爆发力训练把体脂压到了生涯最低，第一步明显更快。' },
         ],
       },
       {
@@ -173,6 +177,9 @@ export const CROSS_STAGE_EVENTS: GameEvent[] = [
           { type: 'meta', target: 'morale', value: 10, feedback: '无忧无虑的假期让你彻底扫清了身心疲惫，但疏于自律也让你的体能和球感有所下滑。' },
           { type: 'meta', target: 'health', value: 6, feedback: '你借此机会调整恢复了身体状态，机能回血。' },
           { type: 'meta', target: 'purity', value: -6, feedback: '频繁的场外牵扯让你的职业纯粹性打了折扣。' },
+          // 放松不是没有回报：身材和手感会松，但恢复得更彻底
+          { type: 'meta', target: 'stamina', value: 8, feedback: '第一次在赛季开始前把体能槽睡满了，你几乎忘了这种感觉。' },
+          { type: 'meta', target: 'marketability', value: 3, feedback: '假期里的几次公开露面让你的社媒热度涨了一截。' },
         ],
       },
     ],
@@ -450,7 +457,11 @@ export const CROSS_STAGE_EVENTS: GameEvent[] = [
     const ovr = p.ovr ?? 0;
     const potential = p.potential ?? 0;
     const purity = p.metaAttributes?.purity ?? 0;
-    return age >= 26 && ovr >= 75 && ovr < 88 && potential < 90 && purity >= 60;
+    // 2026-12-04 可玩性改造（反馈 #10「潜力突破事件从未触发」）：
+    // 旧条件 age>=26 且 ovr>=75 且 potential<90 且 purity>=60 叠上 legendary 0.12 的闸门，
+    // 实测 150 段生涯只触发 1 次。放宽到 24 岁 / 70 OVR / purity 50，并允许 CBA 与欧洲线，
+    // 让它成为"大器晚成"路线的真实可选项，而不是传说中的彩蛋。
+    return age >= 24 && ovr >= 70 && ovr < 88 && potential < 92 && purity >= 50;
   },
   choices: [
     {
@@ -666,4 +677,240 @@ export const CROSS_STAGE_EVENTS: GameEvent[] = [
     },
   ],
 },
+{
+    id: 'growth_breakout_camp',
+    name: '休赛期觉醒',
+    description: '连续几个赛季的苦练之后，一位长期跟踪你的训练师给出了一个很直接的判断：你的技术底子比外界以为的更厚，真正拖住你的不是天赋，是没人给过你一套能把这些东西串起来的方法。他愿意用一个夏天来试。',
+    category: 'career',
+    rarity: 'uncommon',
+    isGood: true,
+    stage: ['nba', 'nbaRookie', 'cba', 'euroleague'],
+    gamePhase: 'offseason',
+    weight: 2.2,
+    minAge: 20,
+    maxAge: 31,
+    maxTriggersPerCareer: 2,
+    condition: (p: Player) => { const ovr = p.ovr ?? 0; const potential = p.potential ?? 0; return ovr < potential - 2; },
+    choices: [
+      {
+        text: '整个夏天跟着他把技术和身体一起重做',
+        probability: 0.55,
+        dynamicProb: (p: Player) => {
+          const discipline = p.discipline ?? 50;
+          const morale = p.metaAttributes?.morale ?? 50;
+          const prob = 0.45 + (discipline - 50) * 0.006 + (morale - 50) * 0.003;
+          return clamp(prob, 0.25, 0.85);
+        },
+        effects: [
+          { type: 'potential', target: 'potential', value: 5, feedback: '那个夏天结束的时候，连你自己都能感觉到不一样了：原本以为到顶的东西，其实还有一截没被打开。' },
+          { type: 'attr', target: 'shooting', value: 3, feedback: '你在投射上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'attr', target: 'ballControl', value: 3, feedback: '你在持球上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'morale', value: 6, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
+          { type: 'meta', target: 'health', value: -6, feedback: '高强度特训让身体留下了些微损耗。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'health', value: -10, feedback: '过高强度的改造让身体先扛不住了，夏天过半就被迫中止，还落下了隐患。' },
+          { type: 'meta', target: 'morale', value: -6, feedback: '结果未能如愿，你的心态受到了明显打击。' },
+        ],
+      },
+      {
+        text: '只做针对性补强，稳一点',
+        probability: 0.85,
+        effects: [
+          { type: 'potential', target: 'potential', value: 1, feedback: '扎实的夏天让你把短板补上了一点，上限也跟着松动了一丝。' },
+          { type: 'attr', target: 'shooting', value: 2, feedback: '你在投射上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'morale', value: 3, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'morale', value: -2, feedback: '保守的方案收效有限，你隐约觉得自己浪费了一个夏天。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'growth_scout_revaluation',
+    name: '球探的重新评估',
+    description: '一份来自第三方数据公司的球探报告在联盟内部流传开来。报告里用大量回合录像论证：你目前展现出来的东西，远不是你真正的上限——你只是从来没有被放在过能发挥全部能力的位置上。',
+    category: 'career',
+    rarity: 'rare',
+    isGood: true,
+    stage: ['nba', 'nbaRookie', 'cba', 'euroleague'],
+    weight: 1.8,
+    minAge: 22,
+    maxAge: 33,
+    maxTriggersPerCareer: 1,
+    condition: (p: Player) => { const ovr = p.ovr ?? 0; const potential = p.potential ?? 0; return ovr >= potential - 4 && potential < 96; },
+    choices: [
+      {
+        text: '主动找到教练组，要求被放到更核心的位置',
+        probability: 0.50,
+        dynamicProb: (p: Player) => {
+          const ovr = p.ovr ?? 75;
+          const fame = p.metaAttributes?.fame ?? 30;
+          const prob = 0.40 + (ovr - 70) * 0.008 + (fame - 30) * 0.004;
+          return clamp(prob, 0.20, 0.80);
+        },
+        effects: [
+          { type: 'potential', target: 'potential', value: 6, feedback: '你用一整个赛季证明那份报告是对的：把球交到你手里之后，你展现出的是另一个层级的球员。' },
+          { type: 'meta', target: 'fame', value: 15, feedback: '你的名气随着这件事进一步水涨船高，路人缘更胜以往。' },
+          { type: 'attr', target: 'playmaking', value: 3, feedback: '你在组织上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'morale', value: 8, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'morale', value: -8, feedback: '教练组认为你高估了自己，反而缩减了你的出场时间，队内关系变得微妙。' },
+          { type: 'meta', target: 'fame', value: -5, feedback: '这次风波让你的公众形象受到了影响。' },
+        ],
+      },
+      {
+        text: '不声张，用训练和数据慢慢说话',
+        probability: 0.80,
+        effects: [
+          { type: 'potential', target: 'potential', value: 2, feedback: '你把报告收进抽屉，继续按自己的节奏打磨。一个赛季之后，没人再怀疑你的上限。' },
+          { type: 'attr', target: 'defense', value: 2, feedback: '你在防守上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'discipline', value: 5, feedback: '你在过程中磨炼了纪律性，更加职业自律。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'morale', value: -3, feedback: '沉默没有换来机会，你开始怀疑是不是该更主动一些。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'growth_veteran_mentor',
+    name: '老将的点拨',
+    description: '球队里那位即将退役的老将，某天训练结束后把你单独留下。他说他看过你所有比赛，也知道你卡在什么地方——他愿意把当年让自己完成蜕变的那些东西教给你，但前提是你得真的愿意从头再来一遍。',
+    category: 'career',
+    rarity: 'uncommon',
+    isGood: true,
+    stage: ['nba', 'cba', 'euroleague'],
+    weight: 1.6,
+    minAge: 20,
+    maxAge: 28,
+    maxTriggersPerCareer: 1,
+    choices: [
+      {
+        text: '接下这份传承，跟着他重新打一遍基本功',
+        probability: 0.75,
+        dynamicProb: (p: Player) => {
+          const discipline = p.discipline ?? 50;
+          const prob = 0.65 + (discipline - 50) * 0.006;
+          return clamp(prob, 0.40, 0.95);
+        },
+        effects: [
+          { type: 'potential', target: 'potential', value: 4, feedback: '他教给你的不是某个动作，而是一整套理解比赛的方式。等你真的吃透它，你才发现自己的天花板被重新画过。' },
+          { type: 'attr', target: 'playmaking', value: 3, feedback: '你在组织上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'attr', target: 'defense', value: 3, feedback: '你在防守上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'discipline', value: 6, feedback: '你在过程中磨炼了纪律性，更加职业自律。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'morale', value: -4, feedback: '你没能坚持下来，老将没有多说什么，但你自己知道错过了什么。' },
+        ],
+      },
+      {
+        text: '礼貌谢绝，相信自己摸索出来的路',
+        probability: 0.70,
+        effects: [
+          { type: 'attr', target: 'ballControl', value: 2, feedback: '你在持球上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'morale', value: 3, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'morale', value: -2, feedback: '你隐约觉得，自己关上了一扇本来开着的门。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'growth_physical_awakening',
+    name: '体测房里的意外',
+    description: '季中的一次常规体测里，体能教练盯着你的数据看了很久，然后叫来了整个团队。你的爆发力、恢复速度、对抗后的稳定性——所有指标都远超同龄同位置球员的平均值。问题只剩下一个：你真的把身体用对了吗？',
+    category: 'career',
+    rarity: 'rare',
+    isGood: true,
+    stage: ['nba', 'nbaRookie', 'cba', 'euroleague'],
+    weight: 1.5,
+    minAge: 19,
+    maxAge: 26,
+    maxTriggersPerCareer: 1,
+    condition: (p: Player) => (p.attributes?.athleticism ?? 0) >= 70,
+    choices: [
+      {
+        text: '请团队为你重做整套身体训练方案',
+        probability: 0.60,
+        dynamicProb: (p: Player) => {
+          const health = p.metaAttributes?.health ?? 70;
+          const stamina = p.stamina ?? 60;
+          const prob = 0.50 + (health - 70) * 0.006 + (stamina - 60) * 0.004;
+          return clamp(prob, 0.30, 0.85);
+        },
+        effects: [
+          { type: 'potential', target: 'potential', value: 4, feedback: '当身体被真正调到正确的工作方式上，你才明白之前浪费了多少。上限被显著抬高。' },
+          { type: 'attr', target: 'athleticism', value: 4, feedback: '你在运动能力上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'attr', target: 'finishing', value: 3, feedback: '你在终结上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'stamina', value: 5, feedback: '你的体能储备明显上了一个台阶。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'health', value: -8, feedback: '新的训练方案和你的身体并不合拍，伤病找上门来。' },
+          { type: 'meta', target: 'morale', value: -4, feedback: '结果未能如愿，你的心态受到了明显打击。' },
+        ],
+      },
+      {
+        text: '维持现状，先把现有优势用到极致',
+        probability: 0.90,
+        effects: [
+          { type: 'attr', target: 'athleticism', value: 2, feedback: '你在运动能力上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'morale', value: 2, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'morale', value: -2, feedback: '保守的选择让你错过了调整窗口。' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'growth_night_shift',
+    name: '凌晨四点的球馆',
+    description: '赛季中段你陷入了瓶颈：数据不错，但你自己清楚，你已经被对手研究透了。某个失眠的凌晨你回到球馆，发现灯还亮着——助理教练正在等你，他说他等这一天等了很久。',
+    category: 'career',
+    rarity: 'uncommon',
+    isGood: true,
+    stage: ['nba', 'nbaRookie', 'cba', 'euroleague'],
+    weight: 1.8,
+    minAge: 21,
+    maxAge: 32,
+    maxTriggersPerCareer: 2,
+    condition: (p: Player) => (p.metaAttributes?.morale ?? 50) < 55,
+    choices: [
+      {
+        text: '把整个赛季剩下的夜晚都交给球馆',
+        probability: 0.65,
+        dynamicProb: (p: Player) => {
+          const discipline = p.discipline ?? 50;
+          const prob = 0.55 + (discipline - 50) * 0.005;
+          return clamp(prob, 0.35, 0.88);
+        },
+        effects: [
+          { type: 'potential', target: 'potential', value: 3, feedback: '那些独自加练的夜晚没白费。你把被研究透的那套东西，重新长出了新的变化。' },
+          { type: 'attr', target: 'shooting', value: 3, feedback: '你在投射上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'attr', target: 'ballControl', value: 2, feedback: '你在持球上的磨砺见到了成效，能力更上一层楼。' },
+          { type: 'meta', target: 'morale', value: 10, feedback: '把状态找回来的感觉让你重新燃起了斗志。' },
+          { type: 'meta', target: 'health', value: -5, feedback: '不规律的作息让身体付出了代价。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'health', value: -8, feedback: '睡眠不足拖垮了你在比赛中的状态，教练不得不减少你的负荷。' },
+          { type: 'meta', target: 'morale', value: -5, feedback: '结果未能如愿，你的心态受到了明显打击。' },
+        ],
+      },
+      {
+        text: '回去睡觉，明天按正常节奏训练',
+        probability: 0.80,
+        effects: [
+          { type: 'meta', target: 'health', value: 4, feedback: '充足的休息让你的身体状态有所回升。' },
+          { type: 'meta', target: 'morale', value: 3, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
+        ],
+        failureEffects: [
+          { type: 'meta', target: 'morale', value: -2, feedback: '你回到床上，却怎么都睡不着。' },
+        ],
+      },
+    ],
+  },
 ];

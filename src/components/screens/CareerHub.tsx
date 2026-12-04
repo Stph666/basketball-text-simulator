@@ -13,6 +13,7 @@ import { calculateTeamChampionProb } from '../../utils/simulation';
 import { formatWealth } from '../../utils/format';
 import { sumTrainingFocus } from '../../utils/training';
 import { sumAssetAnnualCost, sumAssetDividend } from '../../utils/careerStats';
+import { getAssetLockState } from '../../utils/assets';
 import { calculateMoraleMultiplier } from '../../utils/progression';
 import { getPotentialGrade } from '../../utils/player';
 
@@ -312,11 +313,19 @@ const AssetPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           {AVAILABLE_ASSETS.filter(a => a.type !== 'retirement').map(asset => {
             const owned = player.assets.some(a => a.id === asset.id);
             const canAfford = player.wealth >= asset.upfrontCost;
+            // 2026-12-04 可玩性改造（反馈 #4）：资产有阶段门槛，未达成的显示锁定原因
+            const lock = getAssetLockState(player, asset);
+            const buyable = !owned && canAfford && lock.unlocked;
             return (
-              <div key={asset.id} className={`ar-item ${owned ? 'owned' : ''} ${!canAfford && !owned ? 'locked' : ''}`}>
+              <div key={asset.id} className={`ar-item ${owned ? 'owned' : ''} ${!buyable && !owned ? 'locked' : ''}`}>
                 <div className="ar-item-row">
                   <div>
-                    <div className="ar-item-name">{asset.name}</div>
+                    <div className="ar-item-name">
+                      {asset.name}
+                      {asset.perkDesc && (
+                        <span className="ar-item-perk">{asset.perkDesc}</span>
+                      )}
+                    </div>
                     <div className="ar-item-desc">{asset.desc}</div>
                     <div className="ar-item-costs">
                       首付 <b>{formatWealth(asset.upfrontCost)}</b>
@@ -329,13 +338,16 @@ const AssetPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         </>
                       ) : null}
                     </div>
+                    {!owned && !lock.unlocked && (
+                      <div className="ar-item-lock">🔒 解锁条件：{lock.reason}</div>
+                    )}
                   </div>
                   <button
-                    className={`btn btn-sm ${owned || !canAfford ? 'btn-secondary' : 'btn-success'}`}
-                    disabled={owned || !canAfford}
+                    className={`btn btn-sm ${buyable ? 'btn-success' : 'btn-secondary'}`}
+                    disabled={!buyable}
                     onClick={() => buyAsset(asset.id)}
                   >
-                    {owned ? '已拥有' : !canAfford ? '资金不足' : '购买'}
+                    {owned ? '已拥有' : !lock.unlocked ? '未解锁' : !canAfford ? '资金不足' : '购买'}
                   </button>
                 </div>
               </div>
@@ -499,6 +511,7 @@ export const CareerHub: React.FC = () => {
                   style={{ marginTop: 6, cursor: 'help' }}
                 >
                   上限 {player.potential} · {getPotentialGrade(player.potential)}
+                  {player.potentialGrown ? ` · 已练出 +${player.potentialGrown}` : ''}
                 </div>
               </div>
             </div>

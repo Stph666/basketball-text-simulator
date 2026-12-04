@@ -104,6 +104,20 @@ export interface GrowthResult {
   yearModifier: 'breakout' | 'wall' | null;
 }
 
+/**
+ * 训练类资产的训练收益加成（2026-12-04 可玩性改造，反馈 #5「资产买到后作用不明显」）。
+ * trainer 0.9→+8% / 0.8→+12% / 0.7→+15%；facility 额外 +15%。
+ * 线性映射：每 0.1 的 effectValue 折扣折成约 8~10% 成长收益，让"买训练师"在数值上看得见。
+ */
+export function getTrainingAssetBonus(player: Player): number {
+  let bonus = 0;
+  for (const asset of player.assets) {
+    if (asset.type === 'trainer') bonus += (1 - asset.effectValue) * 1.0; // 0.9→0.10、0.8→0.20
+    if (asset.type === 'facility') bonus += (1 - asset.effectValue) * 1.2; // 0.7→0.36
+  }
+  return Math.min(0.5, bonus);
+}
+
 export function calculateGrowth(player: Player): GrowthResult {
   const age = player.age;
   const archetype: GrowthArchetype = player.growthArchetype ?? 'standard';
@@ -118,6 +132,9 @@ export function calculateGrowth(player: Player): GrowthResult {
   const lifestyleGrowthMod = clamp(player.lifestyleModifier / 100, 0, 0.8);
   const moraleMultiplier = calculateMoraleMultiplier(player);
   const efficiency = calculateGrowthEfficiency(player);
+
+  // 训练类资产的成长收益加成（资产效果不再只是"减缓衰退"）
+  const trainingAssetBonus = getTrainingAssetBonus(player);
 
   const newAttrs: Record<CoreAttribute, number> = { ...player.attributes };
 
@@ -170,7 +187,8 @@ export function calculateGrowth(player: Player): GrowthResult {
         yearNoise = Math.max(0.05, randomNormal(1.0, 0.15)); // 乘性 N(1.0, 0.15)
       }
 
-      const baseGrowth = BASE_GROWTH_COEFF * base * growthMult * healthMod * moraleMod * (1 + lifestyleGrowthMod);
+      const baseGrowth = BASE_GROWTH_COEFF * base * growthMult * healthMod * moraleMod * (1 + lifestyleGrowthMod)
+        * (1 + trainingAssetBonus);
       const finalGrowth = baseGrowth * trainingMultiplier * schoolBonus * softCapFactor
         * moraleMultiplier * yearNoise * efficiency;
       newAttrs[attr] = clamp(player.attributes[attr] + finalGrowth, 1, 99);

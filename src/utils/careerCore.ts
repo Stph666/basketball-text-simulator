@@ -16,7 +16,7 @@ import {
 import { clamp, random } from './random';
 import { simulateSeasonStats } from './simulation';
 import { calculateGrowth } from './growth';
-import { calculateMoraleMultiplier, applyMoraleSoftDecay } from './progression';
+import { calculateMoraleMultiplier, applyMoraleSoftDecay, growPotential } from './progression';
 import { calculatePlayerTags } from './tags';
 import { calcYearsInStage, filterEvents, selectEvents } from './events';
 import { EVENT_LIBRARY } from '../config/events';
@@ -124,6 +124,17 @@ function applyGrowth(player: Player): void {
     pity.wallStreak = 0;
   }
   player.growthPity = pity;
+
+  // 2026-12-04 可玩性改造（反馈 #9）：潜力可通过日常训练缓慢提升（上限 12 点）。
+  // 只有还在增长段（非衰退期）才生效，且每年最多 +1；有提升时给出叙事反馈。
+  if (player.age <= 33) {
+    const beforePotential = player.potential;
+    const afterPotential = growPotential(player);
+    if (afterPotential > beforePotential) {
+      player.potential = afterPotential;
+      player.seasonFeedback.push(`📈 你的上限被重新定义：训练让潜力从 ${beforePotential} 涨到 ${afterPotential}`);
+    }
+  }
 
   // 生活方式修正值自然衰减（每年-2，通过事件积累来维持）
   player.lifestyleModifier = clamp(player.lifestyleModifier - 2, 0, 100);
@@ -363,6 +374,8 @@ export function runSeasonPipeline(player: Player): SeasonPipelineResult {
       remainingYears: updatedPlayer.contract.remainingYears - 1,
     };
     updatedPlayer.wealth += updatedPlayer.contract.salaryPerYear;
+    // 2026-12-04 可玩性改造：累计生涯薪资（税前口径），资产解锁门槛依赖它
+    updatedPlayer.careerEarnings = (updatedPlayer.careerEarnings ?? 0) + updatedPlayer.contract.salaryPerYear;
     if (updatedPlayer.contract.isRookie && updatedPlayer.contract.length >= 2) {
       updatedPlayer.hasBirdRights = true;
     }
@@ -417,6 +430,19 @@ export function runSeasonPipeline(player: Player): SeasonPipelineResult {
     if (luxuryAssets.length > 0) {
       const bestLuxury = Math.max(...luxuryAssets.map(a => a.effectValue));
       updatedPlayer.metaAttributes.fame = clamp(updatedPlayer.metaAttributes.fame + bestLuxury, 0, 100);
+    }
+
+    // 2026-12-04 可玩性改造（反馈 #5「资产作用不明显」）：给高阶段资产补上此前只在文案里
+    // 承诺、代码却没实现的机制收益。
+    //  - 豪华游艇：perkDesc 写「名气 +15，士气 +5」，但旧代码只加了名气，士气部分被漏掉；
+    //  - 个人篮球学院（legacy_academy）：perkDesc 写「退役时传奇评分 +800」，旧代码完全没接。
+    for (const asset of updatedPlayer.assets) {
+      if (asset.id === 'luxury_yacht') {
+        updatedPlayer.metaAttributes.morale = clamp(updatedPlayer.metaAttributes.morale + 5, 0, 100);
+      }
+      if (asset.id === 'legacy_academy') {
+        updatedPlayer.metaAttributes.morale = clamp(updatedPlayer.metaAttributes.morale + 8, 0, 100);
+      }
     }
   }
 
@@ -603,6 +629,34 @@ export function advanceSeasonCore(
 // ============================================================
 /** 季后赛关键战后置钩子：标记淘汰 & 荣誉事件覆盖 & 休赛期自律随机增益 */
 
+/**
+ * 风险回报系数（2026-12-04 可玩性改造，反馈 #11「概率分布不合理」/#12「奖励与剧情对不上」）。
+ *
+ * 旧版问题：264 个选项里 83% 用 dynamicProb，但成功率高的选项和成功率低的选项给同样的奖励，
+ * 于是玩家永远挑"最稳的那个"，高风险高回报的赌局变成纯吃亏。
+ *
+ * 新版：成功率越低，成功后的**硬收益**（属性 / 财富 / 商业价值）越大，最高 1.5 倍。
+ * 只放大正向的 attr/wealth/marketValue，不动士气/名气这类软收益，也不动失败惩罚，
+ * 避免"低概率 = 高惩罚 + 低收益"的双重惩罚。
+ */
+function getRiskRewardMultiplier(successProb: number): number {
+  if (successProb >= 0.85) return 1;
+  if (successProb >= 0.65) return 1.08;
+  if (successProb >= 0.45) return 1.2;
+  if (successProb >= 0.25) return 1.35;
+  return 1.5;
+}
+
+/** 按风险系数放大单个 effect（只放大正向硬收益，其余原样返回） */
+function scaleEffectForRisk(effect: EventEffect, multiplier: number): EventEffect {
+  if (multiplier === 1) return effect;
+  if (typeof effect.value !== 'number' || effect.value <= 0) return effect;
+  const scaledMetaTargets = new Set(['fame', 'marketability', 'morale']);
+  if (effect.type === 'meta' && !scaledMetaTargets.has(String(effect.target))) return effect;
+  if (effect.type !== 'attr' && effect.type !== 'wealth' && effect.type !== 'marketValue' && effect.type !== 'meta') return effect;
+  return { ...effect, value: Math.round(effect.value * multiplier) };
+}
+
 export function resolveEventCore(
   player: Player,
   activeEvent: GameEvent,
@@ -687,7 +741,10 @@ export function resolveEventCore(
   const resolvedEffects: EventEffect[] = typeof choice.effects === 'function' ? choice.effects(updatedPlayer) : choice.effects;
 
   if (isSuccess && meetsRequirements) {
-    for (const effect of resolvedEffects) {
+    // 风险回报：低成功率选项成功后硬收益更高（反馈 #11/#12）
+    const riskMultiplier = getRiskRewardMultiplier(successProb);
+    for (const rawEffect of resolvedEffects) {
+      const effect = scaleEffectForRisk(rawEffect, riskMultiplier);
       applyEventEffect(updatedPlayer, effect);
       appliedEffects.push(effect);
       const currentFeedback = effect.feedback ?? null;

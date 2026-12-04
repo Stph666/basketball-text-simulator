@@ -1,4 +1,4 @@
-import { random } from './random';
+import { clamp, random } from './random';
 import type { Player } from '../types';
 import { calcOVR } from '../config/game-data';
 
@@ -32,11 +32,52 @@ export function calculateGrowthEfficiency(player: Player): number {
   }
 
   // OVR >= potential：触及天赋天花板
+  // 2026-12-04 可玩性改造（反馈 #9「潜力被锁死、上限几乎没有提升空间」）：
+  // 原来触顶后只剩 10%~15%，等于生涯提前结束；现在保留 45%~50%（高自律）/ 22%~28%，
+  // 配合 growPotential() 的每年小幅上限提升，让"练到顶"变成"还能再挤一点"，
+  // 而不是"到点就废"。玩家依然需要潜力突破事件才能大幅提高上限。
   if (player.discipline >= 80) {
-    return 0.35 + random() * 0.05; // 35%-40%
+    return 0.45 + random() * 0.05; // 45%-50%
   }
 
-  return 0.10 + random() * 0.05; // 10%-15%
+  return 0.22 + random() * 0.06; // 22%-28%
+}
+
+/**
+ * 潜力自然成长（2026-12-04 可玩性改造，反馈 #9）。
+ *
+ * 旧版：潜力在出生时固定，整条生涯只在"潜力突破事件"里变过（而那三个事件几乎不触发），
+ * 玩家感觉「70 潜力 = 一辈子 70」，练得再好也没用。
+ *
+ * 新版：每年结算时可以靠自己把上限往上顶一点，规则刻意做成"越自律越有效、越老越难"：
+ *   - 基础概率 = 22% + 自律 × 0.5%（自律 60 → 52%，自律 90 → 67%）
+ *   - 年龄惩罚：28 岁后每岁 -6 个百分点，34 岁后基本封口
+ *   - 每次 +1，生涯累计上限 +12（`POTENTIAL_TRAINING_CAP`）
+ *   - 已经贴着 99 或已经用满累计额度时不再增加
+ * 这样"潜力 70 的苦练型球员"最理想能到 82，"潜力 85 + S 级建模"能摸到 95+，
+ * 潜力仍有意义，但不再是出生即判决。
+ */
+export const POTENTIAL_TRAINING_CAP = 12;
+
+export function growPotential(player: Player): number {
+  const current = player.potential;
+  if (current >= 99) return current;
+
+  const gained = player.potentialGrown ?? 0;
+  if (gained >= POTENTIAL_TRAINING_CAP) return current;
+
+  // 年龄越大越难：28 岁后每岁 -6%
+  const agePenalty = player.age <= 27 ? 0 : Math.min(0.95, (player.age - 27) * 0.06);
+  // 训练重心：skills + athleticism 占比越高越容易涨（rest 多的人不涨）
+  const trainWeight = (player.trainingFocus.skills + player.trainingFocus.athleticism) / 100;
+  const baseChance = 0.22 + (player.discipline / 100) * 0.5 * (0.6 + trainWeight * 0.6);
+  const chance = Math.max(0, baseChance - agePenalty);
+
+  if (random() < chance) {
+    player.potentialGrown = gained + 1;
+    return Math.min(99, current + 1);
+  }
+  return current;
 }
 
 /**
@@ -60,8 +101,18 @@ export function calculateMoraleMultiplier(player: Player): number {
  * 引力中心 50，强度 0.15：morale = floor(morale + (50 - morale) * 0.15)
  */
 export function applyMoraleSoftDecay(player: Player): void {
+  // 2026-12-04 可玩性改造（反馈 #13「士气加成不明显」）：
+  // 旧版每季把士气硬拉回 50（引力 0.15），单次事件 +2~6 点一个赛季就被抹平，
+  // 玩起来完全感觉不到。现在改成：
+  //   1) 引力按「当前士气高低」分段——高士气掉得更慢（想维持住），低士气回升更快（不想让人长期躺平）；
+  //   2) 引力整体减弱，让事件给的点数至少能撑 2~3 个赛季；
+  //   3) 士气 ≥80 时额外有小幅自持（更衣室氛围好），≤30 时额外下坠（恶性循环）。
   const morale = player.metaAttributes.morale;
-  player.metaAttributes.morale = Math.floor(morale + (50 - morale) * 0.15);
+  const pull = morale > 70 ? 0.06 : morale > 45 ? 0.10 : 0.16;
+  let next = morale + (50 - morale) * pull;
+  if (morale >= 80) next += 1.2;
+  if (morale <= 30) next -= 1.2;
+  player.metaAttributes.morale = Math.floor(clamp(next, 0, 100));
 }
 
 /**

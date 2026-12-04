@@ -44,39 +44,42 @@ export function computeInitialAttributes(
 ): Record<CoreAttribute, number> {
   const { origin, position, family, highSchool, youthClub } = input;
   const isUsaHs = origin.region === 'usa' && !!highSchool;
-  const baseAttr = 22 + origin.abilityBonus + (isUsaHs ? USA_HS_INITIAL_BONUS : 0);
+  // 2026-12-04 出身接线（反馈 #1/#2「出身选择之后差异几乎感知不到」）：
+  // 旧版 abilityBonus 直接加 1-5 分，随后每一层加成都被 clamp(18,45) 反复截断，
+  // 实测 8 个出身开局 OVR 只差 1-2 点，玩家完全感觉不到自己选了什么。
+  // 现在三处同时放大，把"出身"变成真正的开局分水岭：
+  //   1) abilityBonus × 3.0（1→3、5→15），六维基础差异拉开；
+  //   2) 家庭/高中/青训/建模四层加成 × 1.5，避免小加成被随机噪声吃掉；
+  //   3) 属性上限从 45 提到 60，让高天赋出身不会被 clamp 削平。
+  const ORIGIN_ATTR_SCALE = 3.0;
+  const LAYER_BONUS_SCALE = 1.5;
+  const INITIAL_ATTR_CAP = 60;
+  const baseAttr = 20 + origin.abilityBonus * ORIGIN_ATTR_SCALE + (isUsaHs ? USA_HS_INITIAL_BONUS : 0);
 
   const attributes = {} as Record<CoreAttribute, number>;
   for (const attr of CORE_ATTRIBUTES) {
     const posOffset = position.offsets[attr] || 0;
     const randomVar = withRandom ? randomNormal(0, 3) : 0;
-    attributes[attr] = clamp(baseAttr + posOffset + randomVar, 18, 45);
+    attributes[attr] = clamp(baseAttr + posOffset + randomVar, 18, INITIAL_ATTR_CAP);
   }
   // 家庭 / 高中 / 青训俱乐部 / 身体建模 四层加成
-  for (const [attr, bonus] of Object.entries(family.bonuses)) {
-    if (bonus && attributes[attr as CoreAttribute] !== undefined) {
-      attributes[attr as CoreAttribute] = clamp(attributes[attr as CoreAttribute] + bonus, 18, 45);
-    }
-  }
-  if (highSchool) {
-    for (const [attr, bonus] of Object.entries(highSchool.bonuses)) {
+  // 四层加成统一 × LAYER_BONUS_SCALE（1.5）：原来 family 的 +2、高中的 +1 在一堆随机浮点里
+  // 几乎不可见，现在放大成至少 3 分，配合上限 60 能真实体现在 OVR 上。
+  const applyLayer = (bonuses: Record<string, number> | undefined) => {
+    if (!bonuses) return;
+    for (const [attr, bonus] of Object.entries(bonuses)) {
       if (bonus && attributes[attr as CoreAttribute] !== undefined) {
-        attributes[attr as CoreAttribute] = clamp(attributes[attr as CoreAttribute] + bonus, 18, 45);
+        attributes[attr as CoreAttribute] = clamp(
+          attributes[attr as CoreAttribute] + bonus * LAYER_BONUS_SCALE,
+          18, INITIAL_ATTR_CAP,
+        );
       }
     }
-  }
-  if (youthClub) {
-    for (const [attr, bonus] of Object.entries(youthClub.bonuses)) {
-      if (bonus && attributes[attr as CoreAttribute] !== undefined) {
-        attributes[attr as CoreAttribute] = clamp(attributes[attr as CoreAttribute] + bonus, 18, 45);
-      }
-    }
-  }
-  for (const [attr, bonus] of Object.entries(bodyBuild.effects)) {
-    if (bonus && attributes[attr as CoreAttribute] !== undefined) {
-      attributes[attr as CoreAttribute] = clamp(attributes[attr as CoreAttribute] + bonus, 18, 45);
-    }
-  }
+  };
+  applyLayer(family.bonuses as Record<string, number>);
+  applyLayer(highSchool?.bonuses as Record<string, number> | undefined);
+  applyLayer(youthClub?.bonuses as Record<string, number> | undefined);
+  applyLayer(bodyBuild.effects as Record<string, number>);
   return attributes;
 }
 
@@ -94,29 +97,44 @@ export function computePotential(background: 'street' | 'academy', basePotential
     : clamp(basePotential - 3, 60, 99);
 }
 
-/** 潜力 + 成长型 roll（POTENTIAL_SOFT_CAP Q1）：封装创建时的随机项，供建模页「预览=实际」预 roll 复用。
- *  公式形态与 createInitialPlayer 原内联逻辑逐字一致，不动。 */
+/**
+ * 由「建模天赋 + 出身 + 篮球启蒙」确定潜力上限（2026-12-04 可玩性改造，反馈 #6/#7/#8）。
+ *
+ * 改造前：潜力来自 `Math.floor(62 + random^1.6 * 20)` —— 纯随机、与身高臂展体重毫无关系，
+ * 于是「天赋异禀 S 级」的身形和「D 级」身形潜力一模一样，随机重摇还可能把 70 多摇成 50 多。
+ *
+ * 现在：潜力是完全确定的，玩家在建模页看到的数字就是入行后的上限：
+ *   基础 68 + 建模潜力(S +10 ~ D -8) + 出身能力(1~5 点 ×1.5) + 启蒙(street +7 / academy -3)
+ * 范围约 60~93，S 级身形 + 顶级出身 + street 才可能摸到 90+。
+ */
+export function computePotentialFromBuild(
+  background: 'street' | 'academy',
+  bodyBuild: ReturnType<typeof getBodyBuild>,
+  origin: Origin,
+): number {
+  const base = 68 + bodyBuild.potentialBonus + origin.abilityBonus * 1.5;
+  return background === 'street'
+    ? clamp(Math.round(base + 7), 60, 99)
+    : clamp(Math.round(base - 3), 60, 99);
+}
+
+/** 滚动成长型：早熟 20% / 标准 60% / 晚熟 20%（只影响成长曲线形状，不再偷偷改潜力） */
+export function rollGrowthArchetype(rng: () => number = random): GrowthArchetype {
+  const roll = rng();
+  return roll < 0.2 ? 'early' : roll < 0.8 ? 'standard' : 'late';
+}
+
+/** 潜力 + 成长型（2026-12-04）：潜力确定，成长型随机。供建模页「预览=实际」预 roll 复用。 */
 export function rollPotentialAndArchetype(
   background: 'street' | 'academy',
+  bodyBuild: ReturnType<typeof getBodyBuild>,
+  origin: Origin,
   rng: () => number = random,
 ): { potential: number; growthArchetype: GrowthArchetype } {
-  // 2026-12-04 潜力分布下调：旧 base = 75~85（street +7 → 82~92），导致人人 88+ OVR、生涯同质化。
-  // 新 base = 62~82（左偏三角分布：普通球员多、天才少），street +7 上限、academy -3 求稳。
-  // 目标是「可选天才但多数是普通球员」，而不是开局就注定名人堂。
-  const roll = rng();
-  const basePotential = Math.floor(62 + Math.pow(roll, 1.6) * 20); // 62~81，偏向低段
-  let potential = background === 'street'
-    ? clamp(basePotential + 7, 60, 99)
-    : clamp(basePotential - 3, 60, 99);
-  // 成长型隐藏 roll（M3）：早熟 20% / 标准 60% / 晚熟 20%。潜力微调 early -2 / late +1。
-  const growthRoll = rng();
-  const growthArchetype: GrowthArchetype = growthRoll < 0.2 ? 'early' : growthRoll < 0.8 ? 'standard' : 'late';
-  if (growthArchetype === 'early') {
-    potential = clamp(potential - 2, 60, 99);
-  } else if (growthArchetype === 'late') {
-    potential = clamp(potential + 1, 60, 99);
-  }
-  return { potential, growthArchetype };
+  return {
+    potential: computePotentialFromBuild(background, bodyBuild, origin),
+    growthArchetype: rollGrowthArchetype(rng),
+  };
 }
 
 /**
@@ -128,8 +146,10 @@ export function rollPotentialAndArchetype(
 export function rollPotentialFromSeed(
   seed: string,
   background: 'street' | 'academy',
+  bodyBuild: ReturnType<typeof getBodyBuild>,
+  origin: Origin,
 ): { potential: number; growthArchetype: GrowthArchetype } {
-  return rollPotentialAndArchetype(background, createRandom(`${seed}#potential`));
+  return rollPotentialAndArchetype(background, bodyBuild, origin, createRandom(`${seed}#potential`));
 }
 
 /** 完整创建初始球员（纯函数，含随机项；store 只调它 + set） */
@@ -146,13 +166,17 @@ export function createInitialPlayer(input: CreatePlayerInput): Player {
   const ovr = calcOVR(attributes);
 
   const metaAttributes: Record<MetaAttribute, number> = {
-    fame: 10 + (family.metaBonuses.fame || 0),
+    // 2026-12-04 出身接线：connectionBonus（人脉）此前是死属性——只在创建页显示，零处参与计算。
+    // 现在换算成初始名气（1 点人脉 = 2 名气）与初始商业价值，直接决定选秀口碑与早期报价。
+    fame: 10 + (family.metaBonuses.fame || 0) + origin.connectionBonus * 2,
     health: 90 + (family.metaBonuses.health || 0),
     morale: 65 + (family.metaBonuses.morale || 0),
     purity: 75 + (family.metaBonuses.purity || 0),
   };
 
-  const wealth = 50000 + origin.wealthBonus * 10000 + family.wealthBonus * 10000;
+  // 2026-12-04 出身接线：初始财富此前是 5 万上下（CBA 首份合同就百万级），前期毫无存在感。
+  // 现在 1 点财富加成 = 2.5 万，殷实家庭（+10）开局 30 万，能立刻买基础训练师或垫付第一年生活开销。
+  const wealth = 50000 + origin.wealthBonus * 25000 + family.wealthBonus * 10000;
 
   // 初始文化分：美高路线彻底隔离文化分机制（置 0）；国内绑定高中 baseAcademic
   const culturalScore = isUsaHs
@@ -161,10 +185,11 @@ export function createInitialPlayer(input: CreatePlayerInput): Player {
 
   const peakAge = computePeakAge(attributes.athleticism);
 
-  // 潜力 + 成长型：preset 优先（建模页预 roll 传入，预览=实际），否则现场 roll
+  // 潜力 + 成长型（2026-12-04 可玩性改造）：潜力由建模 + 出身 + 启蒙确定，不再随机；
+  // preset 仍优先（建模页预 roll 传入，预览=实际）
   const { potential, growthArchetype } = input.preset
     ? { potential: input.preset.potential, growthArchetype: input.preset.growthArchetype }
-    : rollPotentialAndArchetype(background);
+    : rollPotentialAndArchetype(background, bodyBuild, origin);
 
   // 纪律 + 士气：篮球启蒙背景的完整副作用（潜力 roll 之外的独立副作用，保留）
   let discipline = 50;
@@ -208,6 +233,7 @@ export function createInitialPlayer(input: CreatePlayerInput): Player {
     teamName: highSchool ? highSchool.name : (youthClub ? youthClub.name : '无'),
     collegeName: '',
     wealth,
+    careerEarnings: 0,
     marketValue: 100000,
     careerStats: {
       totalGames: 0, totalPoints: 0, totalRebounds: 0, totalAssists: 0,

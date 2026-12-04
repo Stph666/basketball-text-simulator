@@ -80,6 +80,12 @@ export function calculateLegacyScore(player: Player): number {
   // 名气资产化加成：名气是历史地位的重要组成（fame * 1.5）
   score += player.metaAttributes.fame * 1.5;
 
+  // 2026-12-04 可玩性改造（反馈 #5）：个人篮球学院是"长期目标"型资产，
+  // perkDesc 承诺「退役时传奇评分 +800」，此前只写在文案里，这里补上结算。
+  if (player.assets.some(a => a.id === 'legacy_academy')) {
+    score += 800;
+  }
+
   return Math.round(score);
 }
 

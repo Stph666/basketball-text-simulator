@@ -20,9 +20,9 @@ export interface Origin {
   id: string;
   name: string;
   desc: string;
-  abilityBonus: number;   // 初始能力加成
-  wealthBonus: number;     // 财富加成
-  connectionBonus: number; // 人脉加成
+  abilityBonus: number;   // 初始能力加成（1-5，按 ×1.6 换算成六维基础点数）
+  wealthBonus: number;     // 财富加成（1 点 = 2.5 万元启动资金）
+  connectionBonus: number; // 人脉加成（1 点 = 初始名气 +2、选秀口碑 +3、大学/球队接触面更广）
   region: OriginRegion;
 }
 
@@ -87,6 +87,15 @@ export interface BodyBuild {
   name: string;        // 建模名称，如"全能型控卫"
   description: string; // 评价
   effects: Partial<Record<CoreAttribute, number>>; // 对属性的影响
+  /**
+   * 建模对潜力的直接影响（2026-12-04 可玩性改造）：
+   * 身高/臂展/体重综合分（totalScore）换算而来，S 级身形 +10 ~ D 级 -8。
+   * 潜力 = 建模天赋 + 出身加成 + 篮球启蒙（street/academy）+ 少量随机项，
+   * 让"天赋异禀 S 级"的建模评级真正兑现为成长上限。
+   */
+  potentialBonus: number;
+  /** 建模综合分原始值（约 -1.5 ~ +1.5），UI 展示与调试用 */
+  totalScore: number;
 }
 
 // ========== 家庭背景 ==========
@@ -249,6 +258,15 @@ export interface Asset {
   // 新增字段（向后兼容，旧资产补默认值）
   dividend?: number;     // 年现金分红（元/年），真实返现到 wealth
   sellable?: boolean;    // 是否可出售（返还 70% 首付）
+  // ===== 解锁条件（2026-12-04 可玩性改造，反馈 #4「购买没有门槛和阶段感」） =====
+  /** 最早可购买的赛季数（生涯第 N 个赛季起）；缺省 0 = 开局可买 */
+  unlockSeason?: number;
+  /** 最低名气要求；缺省 0 = 无要求。让"先打出身价再买奢侈品"成为自然节奏 */
+  unlockFame?: number;
+  /** 最低生涯总薪资（元）；缺省 0 = 无要求。大件资产必须靠真实合同撑起来 */
+  unlockCareerEarnings?: number;
+  /** 购买后的永久加成说明（UI 展示用，数值由 type/effectValue 驱动） */
+  perkDesc?: string;
 }
 
 // ========== 球队报价（全球自由市场） ==========
@@ -470,6 +488,11 @@ interface PlayerAttributesState {
   peakAge: number;
   // 天赋潜力 60-99（隐藏属性，不直接显示数值，仅通过评级展示）
   potential: number;
+  /**
+   * 通过日常训练累计提升的潜力点数（2026-12-04 可玩性改造）。
+   * 上限 POTENTIAL_TRAINING_CAP（12），用于区分"练出来的上限"和"事件突破的上限"。
+   */
+  potentialGrown?: number;
   // 自律度 0-100（影响训练效果与衰退速率）
   discipline: number;
   // 商业价值 0-100（影响代言、合同报价等）
@@ -531,6 +554,12 @@ interface PlayerCareerState {
 /** 财务线：合同与资产 */
 interface PlayerFinances {
   wealth: number;
+  /**
+   * 生涯累计到账薪资（元，税后口径，仅统计合同薪水，不含分红/事件财富）。
+   * 2026-12-04 新增：资产解锁门槛（unlockCareerEarnings）依赖它，
+   * 让"买豪宅"必须靠真实合同撑起来，而不是靠事件随机掉钱。
+   */
+  careerEarnings: number;
   // 合同
   contract: Contract | null;
   hasBirdRights: boolean;

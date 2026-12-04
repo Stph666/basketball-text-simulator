@@ -7,10 +7,10 @@ import {
   calcOVR, getSchoolStars,
   YOUTH_CLUBS_CN,
 } from '../../config/game-data';
-import type { Origin, Position, Family, HighSchool, YouthClub, CoreAttribute } from '../../types';
+import type { Origin, Position, Family, HighSchool, YouthClub, CoreAttribute, GrowthArchetype } from '../../types';
 import { CORE_ATTRIBUTES, CORE_ATTRIBUTE_NAMES } from '../../types';
 import { getPotentialGrade } from '../../utils/player';
-import { computeInitialAttributes, rollPotentialAndArchetype, rollPotentialFromSeed } from '../../utils/playerFactory';
+import { computeInitialAttributes, computePotentialFromBuild, rollGrowthArchetype, rollPotentialFromSeed } from '../../utils/playerFactory';
 
 // ======== 样式常量（苹果浅色主题：与 index.css :root token 对齐） ========
 const ACCENT = 'var(--accent)';
@@ -28,6 +28,18 @@ const BORDER = 'var(--border-color)';
 const BORDER_ACCENT = 'var(--accent)';
 const RADIUS = 18;
 const RADIUS_SM = 12;
+
+// 成长曲线文案（2026-12-04 可玩性改造）：潜力已确定，玩家只需选择"什么时候兑现"
+const GROWTH_LABEL: Record<GrowthArchetype, string> = {
+  early: '早熟',
+  standard: '标准',
+  late: '晚熟',
+};
+const GROWTH_DESC: Record<GrowthArchetype, string> = {
+  early: '18-22 岁冲得最快，但 26 岁后基本定型，巅峰来得早、去得也早。',
+  standard: '均衡兑现，25-30 岁达到巅峰，最稳的一条路。',
+  late: '22 岁前涨得慢，容易被人看轻；24-34 岁持续走高，大器晚成。',
+};
 const GLASS_BG = 'var(--bg-card)';
 const GLASS_BORDER = 'var(--border-color)';
 
@@ -90,11 +102,11 @@ export const CharacterCreation: React.FC = () => {
   const [youthClub, setYouthClub] = useState<YouthClub>(YOUTH_CLUBS_CN[0]);
   const [background, setBackground] = useState<'street' | 'academy'>('street');
 
-  // 潜力预 roll（POTENTIAL_SOFT_CAP Q1）：预览=实际，重摇限 3 次
-  const [potentialPreset, setPotentialPreset] = useState(() => rollPotentialAndArchetype('street'));
+  // 成长型预 roll（2026-12-04 可玩性改造）：潜力已改为由建模 + 出身确定，不再随机；
+  // 这里只预 roll「成长型」这一个随机项（早熟/标准/晚熟），且不再提供重摇。
+  const [growthArchetypePreset, setGrowthArchetypePreset] = useState<GrowthArchetype>(() => rollGrowthArchetype());
   // 随机种子（2026-12-04 种子闭环）：留空 = 开新种子；填入归档里复制的种子 = 复现同一段生涯
   const [seedInput, setSeedInput] = useState(() => useGameStore.getState().pendingSeed ?? '');
-  const [rerollCount, setRerollCount] = useState(0);
 
   // ===== 派生数据 =====
   const availableHighSchools = origin.region === 'china' ? HIGH_SCHOOLS_CN : HIGH_SCHOOLS_US;
@@ -139,23 +151,24 @@ export const CharacterCreation: React.FC = () => {
 
   const previewOVR = useMemo(() => calcOVR(previewAttrs), [previewAttrs]);
 
-  // 潜力预览（POTENTIAL_SOFT_CAP Q1）：预 roll 的潜力 = 实战值（预览=实际）
-  const previewPotential = potentialPreset.potential;
+  // 潜力预览（2026-12-04 可玩性改造）：潜力完全由建模 + 出身 + 启蒙决定，玩家所见即所得。
+  // bodyBuild 依赖身高/体重/臂展，所以拖动滑杆时潜力会实时变化 —— 这就是"建模决定天赋"。
+  const previewPotential = useMemo(
+    () => computePotentialFromBuild(background, bodyBuild, origin),
+    [background, bodyBuild, origin],
+  );
 
-  // 种子闭环（2026-12-04）：填了种子时，潜力由种子确定性推导 —— 预览=实际，重摇会破坏复现，故锁定。
+  // 成长型预 roll（2026-12-04）：填了种子时由种子确定性推导，保证同种子复现
   useEffect(() => {
     const s = seedInput.trim();
     if (!s) return;
-    setPotentialPreset(rollPotentialFromSeed(s, background));
-    setRerollCount(0);
-  }, [seedInput, background]);
+    setGrowthArchetypePreset(rollPotentialFromSeed(s, background, bodyBuild, origin).growthArchetype);
+  }, [seedInput, background, bodyBuild, origin]);
 
-  // 重摇潜力（限 3 次；有种子时锁定）
-  const handleReroll = () => {
+  // 重新随机成长型（2026-12-04）：潜力不再可变，只允许换曲线形状（早熟/标准/晚熟）
+  const handleRerollGrowth = () => {
     if (seedInput.trim()) return;
-    if (rerollCount >= 3) return;
-    setPotentialPreset(rollPotentialAndArchetype(background));
-    setRerollCount(rerollCount + 1);
+    setGrowthArchetypePreset(rollGrowthArchetype());
   };
 
   // ===== 创建球员 =====
@@ -178,10 +191,14 @@ export const CharacterCreation: React.FC = () => {
       wingspan,
       developmentRoute: origin.region === 'china' ? developmentRoute : 'campus',
       background,
-      // 有种子时用种子推导的潜力（与上方预览一致）；否则用自由重摇的结果
-      preset: seedInput.trim()
-        ? rollPotentialFromSeed(seedInput.trim(), background)
-        : potentialPreset,
+      // 2026-12-04 可玩性改造：潜力由建模 + 出身 + 启蒙确定（不再是随机 roll），
+      // 有种子时成长型也由种子推导，保证「同种子 = 同一生涯」。
+      preset: {
+        potential: previewPotential,
+        growthArchetype: seedInput.trim()
+          ? rollPotentialFromSeed(seedInput.trim(), background, bodyBuild, origin).growthArchetype
+          : growthArchetypePreset,
+      },
       // 空串交给 store 生成新种子；非空则原样使用（同种子=同生涯）
       seed: seedInput.trim() || undefined,
     });
@@ -432,7 +449,7 @@ export const CharacterCreation: React.FC = () => {
                     color: SUCCESS,
                     fontWeight: 600,
                   }}>
-                    能力+{o.abilityBonus}
+                    能力+{o.abilityBonus}（六维+{(o.abilityBonus*1.6).toFixed(1)}）
                   </span>
                   <span style={{
                     fontSize: 11,
@@ -442,7 +459,7 @@ export const CharacterCreation: React.FC = () => {
                     color: WARNING,
                     fontWeight: 600,
                   }}>
-                    财富+{o.wealthBonus}
+                    财富+{(o.wealthBonus*2.5).toFixed(0)}万
                   </span>
                   <span style={{
                     fontSize: 11,
@@ -452,7 +469,7 @@ export const CharacterCreation: React.FC = () => {
                     color: ACCENT_BLUE,
                     fontWeight: 600,
                   }}>
-                    人脉+{o.connectionBonus}
+                    人脉+{o.connectionBonus}（名气+{o.connectionBonus*2}）
                   </span>
                 </div>
                 <div style={{ marginTop: 8 }}>
@@ -946,6 +963,32 @@ export const CharacterCreation: React.FC = () => {
               {bodyBuild.description}
             </div>
 
+            {/* 建模 -> 潜力 的直接影响（2026-12-04 可玩性改造，反馈 #6）
+                以前这里的等级只是一句评语，S 级身形和 D 级身形在数值上毫无区别；
+                现在综合分直接折成潜力，玩家捏身体时能当场看到上限变化。 */}
+            <div style={{
+              width: '100%',
+              padding: '10px 12px',
+              borderRadius: RADIUS_SM,
+              background: bodyBuild.potentialBonus >= 0 ? 'rgba(74,222,128,0.10)' : 'rgba(239,68,68,0.10)',
+              border: `1px solid ${bodyBuild.potentialBonus >= 0 ? 'rgba(74,222,128,0.28)' : 'rgba(239,68,68,0.28)'}`,
+              textAlign: 'center',
+            }}>
+              <div style={{ fontSize: 12, color: TEXT_MUTED, marginBottom: 2 }}>
+                建模对潜力的影响
+              </div>
+              <div style={{
+                fontSize: 18,
+                fontWeight: 800,
+                color: bodyBuild.potentialBonus >= 0 ? SUCCESS : DANGER,
+              }}>
+                {bodyBuild.potentialBonus >= 0 ? '+' : ''}{bodyBuild.potentialBonus} 潜力上限
+              </div>
+              <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 2 }}>
+                综合评分 {bodyBuild.totalScore.toFixed(2)} · S +10 / A +6 / B +2 / C -2 / D -8
+              </div>
+            </div>
+
             {/* 属性效果 */}
             {Object.keys(bodyBuild.effects).length > 0 && (
               <div style={{ width: '100%' }}>
@@ -1271,7 +1314,7 @@ export const CharacterCreation: React.FC = () => {
         {/* 打野球（街头背景） */}
         <div
           style={getOptionCardStyle(background === 'street')}
-          onClick={() => { setBackground('street'); setPotentialPreset(rollPotentialAndArchetype('street')); setRerollCount(0); }}
+          onClick={() => { setBackground('street'); setGrowthArchetypePreset(rollGrowthArchetype()); }}
           onMouseEnter={e => {
             if (background !== 'street') (e.currentTarget as HTMLElement).style.borderColor = ACCENT;
           }}
@@ -1302,7 +1345,7 @@ export const CharacterCreation: React.FC = () => {
         {/* 篮球培训（学院背景） */}
         <div
           style={getOptionCardStyle(background === 'academy')}
-          onClick={() => { setBackground('academy'); setPotentialPreset(rollPotentialAndArchetype('academy')); setRerollCount(0); }}
+          onClick={() => { setBackground('academy'); setGrowthArchetypePreset(rollGrowthArchetype()); }}
           onMouseEnter={e => {
             if (background !== 'academy') (e.currentTarget as HTMLElement).style.borderColor = ACCENT;
           }}
@@ -1606,23 +1649,26 @@ export const CharacterCreation: React.FC = () => {
             {previewPotential} · {getPotentialGrade(previewPotential)}
           </div>
           <button
-            onClick={handleReroll}
-            disabled={rerollCount >= 3 || !!seedInput.trim()}
+            onClick={handleRerollGrowth}
+            disabled={!!seedInput.trim()}
             style={{
               marginTop: 8,
               padding: '6px 14px',
               fontSize: 12,
               borderRadius: 20,
               border: `1px solid ${BORDER}`,
-              background: (rerollCount >= 3 || seedInput.trim()) ? 'transparent' : BG_CARD,
-              color: (rerollCount >= 3 || seedInput.trim()) ? TEXT_MUTED : TEXT_PRIMARY,
-              cursor: (rerollCount >= 3 || seedInput.trim()) ? 'not-allowed' : 'pointer',
+              background: seedInput.trim() ? 'transparent' : BG_CARD,
+              color: seedInput.trim() ? TEXT_MUTED : TEXT_PRIMARY,
+              cursor: seedInput.trim() ? 'not-allowed' : 'pointer',
             }}
           >
-            {seedInput.trim() ? '🔒 种子已锁定潜力' : `🎲 重摇（${rerollCount}/3）`}
+            {seedInput.trim() ? '🔒 种子已锁定成长曲线' : `🎲 换一个成长曲线（当前：${GROWTH_LABEL[growthArchetypePreset]}）`}
           </button>
-          <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 6 }}>
-            潜力是 OVR 上限：到达后成长与事件收益大幅衰减；稀有事件可突破上限
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 6, lineHeight: 1.5 }}>
+            潜力 = 建模天赋 + 出身能力 + 篮球启蒙，<strong>不靠随机</strong>；拖动身高/臂展/体重会实时改变它
+          </div>
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 4, lineHeight: 1.5 }}>
+            成长曲线只决定你什么时候兑现：{GROWTH_DESC[growthArchetypePreset]}
           </div>
         </div>
 
