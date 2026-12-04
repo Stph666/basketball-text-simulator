@@ -116,8 +116,8 @@ export function getTierLabel(tier: number): string {
  * 按分位重新划线：S≈TOP4%、A≈TOP15%、B≈TOP40%、C≈TOP72%，其余为 D。
  * S 级 (传奇巨星) : legacyScore >= 11000
  * A 级 (历史名宿) : legacyScore >= 6600（= 历史前 30 上榜门槛，与榜单 Tier 3 对齐）
- * B 级 (全明星球员): legacyScore >= 3000
- * C 级 (合格首发)   : legacyScore >= 1000
+ * B 级 (全明星球员): legacyScore >= 2500
+ * C 级 (合格首发)   : legacyScore >= 700
  * D 级 (边缘人)     : legacyScore < 1000
  */
 export function getFinalGrade(player: Player): { grade: string; comment: string } {
@@ -132,10 +132,10 @@ export function getFinalGrade(player: Player): { grade: string; comment: string 
   } else if (legacyScore >= 6600) {
     grade = 'A';
     baseComment = '历史名宿！你拥有一个足以载入史册的职业生涯，是联盟公认的传奇人物，退役后球衣必将高悬球馆上空。';
-  } else if (legacyScore >= 3000) {
+  } else if (legacyScore >= 2500) {
     grade = 'B';
     baseComment = '全明星球员！你拥有一个极其出色的职业生涯，是多支球队梦寐以求的建队核心，退役后球衣必将高悬球馆上空。';
-  } else if (legacyScore >= 1000) {
+  } else if (legacyScore >= 700) {
     grade = 'C';
     baseComment = '合格首发！你在联盟中留下了自己的印记，赚到了丰厚的薪水，是个令人尊敬的职业球员。';
   } else {
