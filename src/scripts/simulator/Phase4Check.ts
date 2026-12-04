@@ -15,6 +15,7 @@ import { advanceSeasonCore } from '../../utils/careerCore';
 import { createUsRecruit, updateHsRating } from '../../utils/usRecruit';
 import { createTestPlayer } from './testData';
 import { resolveEventCore } from '../../utils/careerCore';
+import { setRandomSeed } from '../../utils/random';
 
 let pass = 0;
 let fail = 0;
@@ -47,10 +48,9 @@ console.log('\n[① 解锁事件 hs_aau_rising_star]');
   const ev = EVENT_LIBRARY.find(e => e.id === 'hs_aau_rising_star')!;
   assert(!!ev, '事件 hs_aau_rising_star 存在于事件库');
 
-  const orig = Math.random;
-  Math.random = () => 0; // 强制成功
+  setRandomSeed('phase4-force-success'); // 强制成功
   const res = resolveEventCore(p, ev, [ev], 0, 0, {});
-  Math.random = orig;
+  setRandomSeed(null);
 
   assert(res.player.usRecruit!.unlockedStar === 4, '事件成功 → unlockedStar 解锁到当前 OVR 档位（OVR64→4★）');
   // resolveEventCore 末尾会按 attributes 重算 ovr；此处直接置高 ovr 以验证“解锁后按 OVR 评星”逻辑

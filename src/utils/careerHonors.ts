@@ -3,7 +3,7 @@
 import type { Player, SeasonRecord, HonorEntry } from '../types';
 import { NBA_TEAMS } from '../config/game-data';
 import { calculateTeamChampionProb } from './simulation';
-import { clamp } from './random';
+import { clamp, random } from './random';
 import { HONOR_TITLES } from '../config/honors';
 
 /** 荣誉计数器（careerStats 里可 ++ 的荣誉字段） */
@@ -39,21 +39,21 @@ export function calculateSeasonAwards(player: Player, sr: SeasonRecord): HonorEn
 
   if (ovr >= 88 && ppg >= 25) {
     const mvpProb = clamp((ovr - 85) * 0.10, 0, 0.95);
-    if (Math.random() < mvpProb) {
+    if (random() < mvpProb) {
       pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaMvp}`, 'NBA', sr.season, 'mvpCount');
     }
   }
 
-  if ((ovr >= 85 || ppg >= 22) && Math.random() < 0.80) {
+  if ((ovr >= 85 || ppg >= 22) && random() < 0.80) {
     pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaAllStar}`, 'NBA', sr.season, 'allStarSelections');
   }
 
-  if (ovr >= 88 && Math.random() < 0.70) {
+  if (ovr >= 88 && random() < 0.70) {
     pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaAllNBAFirst}`, 'NBA', sr.season, 'allNBAFirst');
   }
 
   // 最佳阵容二阵（未拿一阵的强力球员，ovr 80-87 段）
-  if (ovr >= 80 && ovr < 88 && Math.random() < 0.55) {
+  if (ovr >= 80 && ovr < 88 && random() < 0.55) {
     pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaAllNBASecond}`, 'NBA', sr.season, 'allNBASecond');
   }
 
@@ -62,7 +62,7 @@ export function calculateSeasonAwards(player: Player, sr: SeasonRecord): HonorEn
   const defAttr = player.attributes.defense ?? 0;
   if (defAttr >= 85) {
     const allDefProb = defAttr >= 95 ? 0.95 : (defAttr - 85) * 0.06;
-    if (Math.random() < allDefProb) {
+    if (random() < allDefProb) {
       pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaAllDefensive}`, 'NBA', sr.season, 'allDefensive');
     }
   }
@@ -74,15 +74,15 @@ export function calculateSeasonAwards(player: Player, sr: SeasonRecord): HonorEn
   const isAllStarThisSeason =
     honors.some(h => h.title.includes('NBA全明星') && !h.title.includes('MVP') && h.season === sr.season) ||
     player.honors.some(h => h.title.includes('NBA全明星') && !h.title.includes('MVP') && h.season === sr.season);
-  if (isAllStarThisSeason && ovr >= 88 && Math.random() < 0.50) {
+  if (isAllStarThisSeason && ovr >= 88 && random() < 0.50) {
     pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaAmvp}`, 'NBA', sr.season, 'amvpCount');
   }
 
-  if (ppg >= 28 && Math.random() < 0.85) {
+  if (ppg >= 28 && random() < 0.85) {
     pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaScoringTitle}`, 'NBA', sr.season, 'scoringTitles');
   }
 
-  if (apg >= 10 && Math.random() < 0.85) {
+  if (apg >= 10 && random() < 0.85) {
     pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaAssistTitle}`, 'NBA', sr.season);
   }
 
@@ -90,7 +90,7 @@ export function calculateSeasonAwards(player: Player, sr: SeasonRecord): HonorEn
   // 改为防守 85 起才有获奖可能，95+ 也仅 60%（联盟最高防守荣誉，需攻防表现俱佳））
   if ((spg + bpg >= 2.0) && defAttr >= 85) {
     const dpoyProb = defAttr >= 95 ? 0.60 : (defAttr - 85) * 0.03;
-    if (Math.random() < dpoyProb) {
+    if (random() < dpoyProb) {
       pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaDpoy}`, 'NBA', sr.season, 'dpoyCount');
     }
   }
@@ -102,9 +102,9 @@ export function calculateSeasonAwards(player: Player, sr: SeasonRecord): HonorEn
       // 2026-08-27：夺冠概率统一走 simulation.calculateTeamChampionProb（与自由球员展示同源，杜绝"显示与实际脱钩"）
       const team = NBA_TEAMS.find(t => player.teamName.includes(t.name));
       const champProb = calculateTeamChampionProb(ovr, team?.rating ?? 70);
-      if (Math.random() < champProb) {
+      if (random() < champProb) {
         pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaChampion}`, 'NBA', sr.season, 'championships');
-        if (ovr >= 88 || Math.random() < 0.60) {
+        if (ovr >= 88 || random() < 0.60) {
           pushIfAbsent(honors, player, `${seasonLabel} ${HONOR_TITLES.nbaFmvp}`, 'NBA', sr.season);
         }
       }

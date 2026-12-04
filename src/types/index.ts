@@ -365,6 +365,12 @@ export interface GameEvent {
   isGuaranteed?: boolean;
   /** 事件级触发条件（基于玩家状态判定事件是否可触发，开销最高，在池化过滤中最后执行） */
   condition?: (player: Player) => boolean;
+  /**
+   * 事件链：本次事件结算后，把指定事件插入本赛季待处理队列的队尾。
+   * 用于「后果事件」「后续发展」等叙事连贯场景（例如：受伤 → 康复训练 → 复出之战）。
+   * 同一赛季内不重复插入；目标事件仍受 maxTriggersPerCareer 约束。
+   */
+  nextEventId?: string;
 }
 
 // ========== 赛季主体赛事（进程驱动） ==========

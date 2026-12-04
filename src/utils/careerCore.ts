@@ -11,14 +11,15 @@ import type {
   CoreAttribute, MetaAttribute, HonorEntry, Asset,
 } from '../types';
 import {
-  calcOVR, getTaxRate, BASE_LIVING_COST, LIVING_COST_PER_FAME, RETIREMENT_FUND_RATE,
+  GAME_CONFIG, calcOVR, getTaxRate, BASE_LIVING_COST, LIVING_COST_PER_FAME, RETIREMENT_FUND_RATE,
 } from '../config/game-data';
-import { clamp } from './random';
+import { clamp, random } from './random';
 import { simulateSeasonStats } from './simulation';
 import { calculateGrowth } from './growth';
 import { calculateMoraleMultiplier, applyMoraleSoftDecay } from './progression';
 import { calculatePlayerTags } from './tags';
 import { calcYearsInStage, filterEvents, selectEvents } from './events';
+import { EVENT_LIBRARY } from '../config/events';
 import { planSeasonCompetitions, advanceSeasonCompetitions } from './seasonCompetition';
 import { getEffectiveSuccessProb } from './eventProb';
 import { applyEventEffect, handleSpecialEventSideEffects } from './careerEffects';
@@ -137,14 +138,44 @@ function applyGrowth(player: Player): void {
 }
 
 // ========== 退役检查（技能制：不受年龄强制限制） ==========
-function checkRetirement(player: Player): boolean {
-  if (player.age >= 45) return true;
-  if (player.age >= 38 && player.ovr < 70) {
-    return true;
+function checkRetirement(player: Player, config: GameConfig = GAME_CONFIG): boolean {
+  const minAge = config.retireMinAge;
+  const maxAge = config.retireMaxAge;
+
+  // 青年/非职业阶段不会退役（由阶段转换处理）
+  if (player.careerStage === 'highSchool' || player.careerStage === 'college'
+    || player.careerStage === 'youth_2nd') {
+    return false;
   }
-  if (player.freeAgentSeasons >= 2) {
-    return true;
+
+  // 硬顶：达到配置上限年龄必然退役
+  if (player.age >= maxAge) return true;
+
+  // 软性退役：过了下限年龄后，按"能力 + 体能余量"综合判断，而不是单看 OVR 一刀切。
+  // 2026-12-04：旧逻辑 `age>=38 && ovr<70` 在 40 岁前后会同时满足多个条件，
+  // 导致 40 岁以上球员几乎必退、退役年龄分布只剩 42 一个点。改为分档概率，
+  // 让"老将多打一两年"成为真实可能性。
+  if (player.age >= minAge) {
+    // OVR 跌破 55 的老将，基本失去轮换价值，直接退役
+    if (player.ovr < 55) return true;
+
+    // 生涯末年：年龄越大、能力越低，退役概率越高（用确定性阈值模拟概率，避免每季抖动过大）
+    const yearsPastMin = player.age - minAge;                 // 0 起
+    const ovrFloor = 70 + yearsPastMin * 1.1;                  // 32 岁 70 → 40 岁 78.8
+    // 体能/健康双低时门槛再抬高 4 点
+    const staminaPenalty = player.metaAttributes.health < 45 || player.stamina < 40 ? 4 : 0;
+    if (player.ovr < ovrFloor + staminaPenalty) return true;
+
+    // 38 岁以后即便能力尚可，也有概率选择退役（每年递增）
+    if (player.age >= 38) {
+      const retireChance = clamp((player.age - 37) * 0.12 - (player.ovr - 78) * 0.02, 0, 0.85);
+      if (random() < retireChance) return true;
+    }
+
+    // 连续两个赛季没人要，现实里也就退役了
+    if (player.freeAgentSeasons >= 2) return true;
   }
+
   return false;
 }
 
@@ -266,9 +297,9 @@ export function runSeasonPipeline(player: Player): SeasonPipelineResult {
 
   // 伤病惩罚联动
   const injuryProbability = updatedPlayer.stamina < 50 ? 0.30 : 0.04;
-  if (Math.random() < injuryProbability && !updatedPlayer.injuryStatus) {
+  if (random() < injuryProbability && !updatedPlayer.injuryStatus) {
     updatedPlayer.injuryStatus = '疲劳性伤病';
-    updatedPlayer.injuryRecoveryWeeks = 10 + Math.floor(Math.random() * 18);
+    updatedPlayer.injuryRecoveryWeeks = 10 + Math.floor(random() * 18);
     updatedPlayer.metaAttributes.health = clamp(updatedPlayer.metaAttributes.health - 8, 0, 100);
     updatedPlayer.attributes.athleticism = clamp(updatedPlayer.attributes.athleticism - 2, 1, 99);
   }
@@ -290,7 +321,7 @@ export function runSeasonPipeline(player: Player): SeasonPipelineResult {
   const playoffProb = isPro
     ? clamp((seasonRecord.ovr - 70) * 0.04, 0.03, 0.95)
     : 0;
-  seasonRecord.madePlayoffs = isPro && Math.random() < playoffProb;
+  seasonRecord.madePlayoffs = isPro && random() < playoffProb;
   updatedPlayer.madePlayoffs = seasonRecord.madePlayoffs;
 
   if (updatedPlayer.careerStage === 'nba' || updatedPlayer.careerStage === 'nbaRookie') {
@@ -414,6 +445,9 @@ export function advanceSeasonCore(
       showCollegeOffers: transition.showCollegeOffers,
       showCbaYouth: transition.showCbaYouth,
       showDraft: transition.showDraft,
+      // 2026-12-04 修复：此前漏传 showFreeAgency，导致「大学/青训结束未获选秀关注 →
+      // 进入自由市场」的球员明明已生成报价，却永远弹不出签约面板，卡死在 freeAgent 直到退役。
+      showFreeAgency: transition.showFreeAgency,
     });
   }
 
@@ -428,7 +462,7 @@ export function advanceSeasonCore(
   advanceSeasonCompetitions(updatedPlayer);
 
   // 检查退役
-  if (checkRetirement(updatedPlayer)) {
+  if (checkRetirement(updatedPlayer, config)) {
     updatedPlayer.careerStage = 'retired';
     if (!silent) {
       console.log(`[advanceSeasonCore] 退役：${updatedPlayer.name} 于 ${updatedPlayer.age} 岁结束生涯`);
@@ -442,6 +476,31 @@ export function advanceSeasonCore(
       newsBriefing,
       seasonHonorsPopup: seasonHonors.length > 0 ? seasonHonors : null,
       retired: true,
+    });
+  }
+
+  // 无合同自由球员：每个赛季重新询价（2026-12-04 修复）
+  // 此前只有「合同到期」这一条路径会生成报价。若球员从选秀落选 / 青训未达标 / 大学直接
+  // 进市场时没签成，就会永远停在 freeAgent：没有合同 → 下季不会触发「合同到期」分支 →
+  // 再也不会生成任何报价 → 白耗到 32 岁被退役。这里补一条赛季初的再就业询价。
+  if (updatedPlayer.careerStage === 'freeAgent' && !updatedPlayer.contract) {
+    const offers = generateFreeAgentOffers(updatedPlayer);
+    updatedPlayer.teamOffers = offers;
+    updatedPlayer.isFreeAgent = true;
+    if (offers.length === 0) {
+      updatedPlayer.freeAgentSeasons = (updatedPlayer.freeAgentSeasons || 0) + 1;
+    }
+    return buildSeasonResult({
+      player: updatedPlayer,
+      stageTransition: true,
+      notification: offers.length > 0
+        ? '自由球员市场开启，各队报价已经送到你的经纪人手中。'
+        : '这个赛季没有球队向你发出邀请，你的经纪人仍在四处奔走...',
+      showFreeAgency: offers.length > 0,
+      seasonResult: seasonRecord,
+      seasonJustCompleted: true,
+      newsBriefing,
+      seasonHonorsPopup: seasonHonors.length > 0 ? seasonHonors : null,
     });
   }
 
@@ -475,30 +534,51 @@ export function advanceSeasonCore(
 
   // 事件抽选：美高美国路线拆双相位（冬季校队 hs_season + 夏季 AAU hs_aau），其余阶段走原相位
   const yearsInStage = calcYearsInStage(updatedPlayer);
+
+  // 每赛季事件数上下限（2026-12 接线：此前 eventsPerYearMin/Max 是死配置，从未被读取）
+  const evMin = config.eventsPerYearMin;
+  const evMax = config.eventsPerYearMax;
+  // 单相位内的抽取上限：保证多相位合计落在 [evMin, evMax] 附近
+  const phaseMax = Math.max(1, Math.ceil(evMax / 2));
+
   let newEvents: GameEvent[];
   if (updatedPlayer.careerStage === 'highSchool' && updatedPlayer.origin.region === 'usa') {
     const seasonPart = selectEvents(
-      filterEvents(updatedPlayer, triggerCounts, 'hs_season', silent), 0, 1, yearsInStage, silent);
+      filterEvents(updatedPlayer, triggerCounts, 'hs_season', silent), 0, phaseMax, yearsInStage, silent, triggerCounts);
     const aauPart = selectEvents(
-      filterEvents(updatedPlayer, triggerCounts, 'hs_aau', silent), 0, 2, yearsInStage, silent);
+      filterEvents(updatedPlayer, triggerCounts, 'hs_aau', silent), 0, phaseMax, yearsInStage, silent, triggerCounts);
     newEvents = [...seasonPart, ...aauPart];
   } else if (updatedPlayer.careerStage === 'highSchool' && updatedPlayer.origin.region === 'china' && updatedPlayer.developmentRoute === 'campus') {
     // 国内校园线：耐高 CHBL 相位（hs_cn_* 无 gamePhase，filterEvents 不过滤未设置者，照常入池）
     const available = filterEvents(updatedPlayer, triggerCounts, 'chbl', silent);
-    newEvents = selectEvents(available, 0, 2, yearsInStage, silent);
+    newEvents = selectEvents(available, evMin, evMax, yearsInStage, silent, triggerCounts);
   } else {
     // 推导赛季相位：进季后赛→playoffs，否则常规赛。
     const gamePhase: 'regular_season' | 'playoffs' = updatedPlayer.madePlayoffs ? 'playoffs' : 'regular_season';
     const available = filterEvents(updatedPlayer, triggerCounts, gamePhase, silent);
-    const mainPart = selectEvents(available, 0, 2, yearsInStage, silent);
+    const mainPart = selectEvents(available, 0, phaseMax, yearsInStage, silent, triggerCounts);
     // 休赛期节点：赛季末追加一次 offseason 相位抽取（池为空时零开销）。
     // ⚠️ filterEvents 对「未设 gamePhase 的事件」全相位放行（events.ts:45，chbl 分支依赖此行为），
     //    必须二次过滤，否则职业库 49 个无相位事件会双重入池、触发率翻倍（见 OFFSEASON_PHASE Q3）。
     const offseasonPool = filterEvents(updatedPlayer, triggerCounts, 'offseason', silent)
       .filter(ev => ev.gamePhase === 'offseason');
-    const offseasonPart = selectEvents(offseasonPool, 0, 2, yearsInStage, silent);
+    const offseasonPart = selectEvents(offseasonPool, 0, Math.max(1, evMax - mainPart.length), yearsInStage, silent, triggerCounts);
     newEvents = [...mainPart, ...offseasonPart];
+
+    // 总量下限兜底（2026-12 修复）：上面两个相位都是 min=0 抽取，实测平均只有 1.0~1.5 个/赛季，
+    // 低于 eventsPerYearMin=2 的设计值，玩家一个赛季看不到几件事。这里从"本赛季全部合法候选池"
+    // 里按权重补足到 evMin，避免出现"打完整季只弹一个事件"的空洞感。
+    if (newEvents.length < evMin) {
+      const used = new Set(newEvents.map(ev => ev.id));
+      const restPool = [...available, ...offseasonPool].filter(ev => !used.has(ev.id));
+      const need = Math.min(evMin - newEvents.length, Math.max(0, evMax - newEvents.length));
+      const topUp = selectEvents(restPool, need, need, yearsInStage, true, triggerCounts);
+      newEvents = [...newEvents, ...topUp.filter(ev => !used.has(ev.id))];
+    }
   }
+
+  // 总数兜底：过多则按权重裁剪到 evMax
+  if (newEvents.length > evMax) newEvents = newEvents.slice(0, evMax);
   const contextualEvents = newEvents.map(e => applyEventContext(e, updatedPlayer));
   const hasEvents = contextualEvents.length > 0;
 
@@ -572,7 +652,7 @@ export function resolveEventCore(
   if (choice.dynamicProb) {
     const rawProb = choice.dynamicProb(updatedPlayer);
     // 防护：dynamicProb 必须返回有限数。非有限数（如漏写 return 的 undefined/NaN）
-    // 回退到 probability，若也没有则视为必成功，避免 Math.random() < NaN 永远失败。
+    // 回退到 probability，若也没有则视为必成功，避免 random() < NaN 永远失败。
     if (typeof rawProb !== 'number' || !Number.isFinite(rawProb)) {
       const fallback = choice.probability;
       if (fallback === 100) {
@@ -580,7 +660,7 @@ export function resolveEventCore(
         successProb = 1;
       } else if (fallback !== undefined && fallback !== null) {
         successProb = getEffectiveSuccessProb(fallback, updatedPlayer.careerStage);
-        isSuccess = Math.random() < successProb;
+        isSuccess = random() < successProb;
       } else {
         isSuccess = true;
         successProb = 1;
@@ -590,14 +670,14 @@ export function resolveEventCore(
       successProb = 1;
     } else {
       successProb = getEffectiveSuccessProb(rawProb, updatedPlayer.careerStage);
-      isSuccess = Math.random() < successProb;
+      isSuccess = random() < successProb;
     }
   } else if (choice.probability === 100) {
     isSuccess = true;
     successProb = 1;
   } else {
     successProb = getEffectiveSuccessProb(choice.probability ?? 0.5, updatedPlayer.careerStage);
-    isSuccess = Math.random() < successProb;
+    isSuccess = random() < successProb;
   }
 
   const appliedEffects: EventEffect[] = [];
@@ -744,11 +824,34 @@ export function resolveEventCore(
     console.log(`[resolveEventCore] ${activeEvent.name} → 「${resolvedText}」 ${isSuccess && meetsRequirements ? '成功' : '失败'}`);
   }
 
+  // 事件链：结算后把 nextEventId 指向的事件追加到本赛季队列尾部。
+  // 约束：仅在本赛季内生效；同一事件不重复入队；目标事件仍需通过阶段/条件/次数校验。
+  let chainedEvents = yearEvents;
+  if (activeEvent.nextEventId) {
+    const alreadyQueued = yearEvents.some(ev => ev.id === activeEvent.nextEventId);
+    const nextDef = EVENT_LIBRARY.find(ev => ev.id === activeEvent.nextEventId);
+    const count = newTriggerCounts[activeEvent.nextEventId!] || 0;
+    const notOverLimit = nextDef?.maxTriggersPerCareer === undefined || count < nextDef.maxTriggersPerCareer;
+    if (nextDef && !alreadyQueued && notOverLimit) {
+      // 目标事件仍需通过阶段/年龄/能力三重硬校验，避免"高中事件的后续跟着你打进 NBA"。
+      const p2 = updatedPlayer;
+      const stageOk = nextDef.stage.includes(p2.careerStage);
+      const ageOk = (nextDef.minAge === undefined || p2.age >= nextDef.minAge)
+        && (nextDef.maxAge === undefined || p2.age <= nextDef.maxAge);
+      const ovrOk = (nextDef.minOvr === undefined || p2.ovr >= nextDef.minOvr)
+        && (nextDef.maxOvr === undefined || p2.ovr <= nextDef.maxOvr);
+      const gateOk = !nextDef.condition || nextDef.condition(p2);
+      if (stageOk && ageOk && ovrOk && gateOk) {
+        chainedEvents = [...yearEvents, applyEventContext(nextDef, updatedPlayer)];
+      }
+    }
+  }
+
   return {
     player: updatedPlayer,
     activeEvent: null,
-    yearEvents,
-    allEventsResolved: nextIdx >= yearEvents.length,
+    yearEvents: chainedEvents,
+    allEventsResolved: nextIdx >= chainedEvents.length,
     eventIndex: nextIdx,
     triggerCounts: newTriggerCounts,
     lastEventResult: eventResult,

@@ -435,6 +435,8 @@ export const CROSS_STAGE_EVENTS: GameEvent[] = [
 },
 {
   id: 'event_late_bloomer',
+  // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+  nextEventId: 'nba_allstar',
   name: '大器晚成',
   description: '一位著名的私人训练师找到了你，认为你身上仍有未被发掘的顶级潜能。他提出了一个为期半年的魔鬼特训计划，但警告这会极大透支你的身体储备。',
   category: 'career',

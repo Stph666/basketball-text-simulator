@@ -266,12 +266,12 @@ export const HS_AAU_EVENTS: GameEvent[] = [
         effects: [
           { type: 'usRecruit', target: 'unlockStar', value: 0, feedback: '你在全美直播中完成了数次暴力美学暴扣与关键绝杀！247Sports 评级官将你列入全国榜单——此后你的星级将按此刻真实水准评定，随实力自由浮动。' },
           { type: 'meta', target: 'fame', value: 20, feedback: '一夜之间，你的集锦刷爆了全美高中篮球圈。' },
-          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'champion' },
+          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'champion', feedback: 'AAU 全国总决赛的冠军奖杯上，刻下了你们球队的名字。' },
           { type: 'honor', target: 'aauChampion', value: 1, feedback: '你率领俱乐部问鼎 AAU 全国总决赛，夏季赛场的王者非你莫属。' },
         ],
         failureEffects: [
           { type: 'meta', target: 'fame', value: 5, feedback: '你略显紧张，表现中规中矩，但至少让球探记住了你的名字。封星还需更高舞台。' },
-          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'finalist', feedback: 'AAU 全国总决赛惜败，但这个夏天你不会一无所获。' },
         ],
       },
       {
@@ -279,7 +279,7 @@ export const HS_AAU_EVENTS: GameEvent[] = [
         probability: 1,
         effects: [
           { type: 'meta', target: 'morale', value: 3, feedback: '你选择稳步成长，把注意力放回训练馆。星级的提升，可以等更高的舞台。' },
-          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'finalist', feedback: 'AAU 全国总决赛惜败，但这个夏天你不会一无所获。' },
         ],
       },
     ],

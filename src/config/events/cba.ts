@@ -57,6 +57,8 @@ export const CBA_EVENTS: GameEvent[] = [
   },
 {
     id: 'cba_playoff',
+    // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+    nextEventId: 'cba_sweep_or_swept',
     name: '季后赛关键战',
     description: 'CBA季后赛半决赛，系列赛2-2平，第五场生死战，你投丢了关键罚球，球队惨遭淘汰。',
     category: 'match',

@@ -10,7 +10,7 @@ import type {
 } from '../types';
 import { CORE_ATTRIBUTES } from '../types';
 import { GAME_CONFIG, getBodyBuild, calcOVR } from '../config/game-data';
-import { clamp, generateId, randomNormal } from './random';
+import { clamp, createRandom, generateId, random, randomNormal } from './random';
 import { createUsRecruit } from './usRecruit';
 
 export interface CreatePlayerInput {
@@ -29,6 +29,8 @@ export interface CreatePlayerInput {
   background: 'street' | 'academy';
   /** 建模页预 roll 的潜力 + 成长型（POTENTIAL_SOFT_CAP Q1）；传入则跳过内部 roll，预览=实际 */
   preset?: { potential: number; growthArchetype: GrowthArchetype };
+  /** 本段生涯随机种子（2026-12-04 种子闭环）；由 store 播种后回填，仅用于存档与展示 */
+  seed?: string;
 }
 
 /** 美国高中路线初始属性额外加成（美国球员起点更高） */
@@ -80,9 +82,9 @@ export function computeInitialAttributes(
 
 /** 巅峰年龄（基于运动能力初始值） */
 export function computePeakAge(athleticism: number): number {
-  if (athleticism >= 70) return 28 + Math.floor(Math.random() * 5); // 28-32
-  if (athleticism >= 50) return 26 + Math.floor(Math.random() * 4); // 26-29
-  return 24 + Math.floor(Math.random() * 3); // 24-26
+  if (athleticism >= 70) return 28 + Math.floor(random() * 5); // 28-32
+  if (athleticism >= 50) return 26 + Math.floor(random() * 4); // 26-29
+  return 24 + Math.floor(random() * 3); // 24-26
 }
 
 /** 潜力（篮球启蒙背景影响：street 冲上限、academy 求稳） */
@@ -94,13 +96,20 @@ export function computePotential(background: 'street' | 'academy', basePotential
 
 /** 潜力 + 成长型 roll（POTENTIAL_SOFT_CAP Q1）：封装创建时的随机项，供建模页「预览=实际」预 roll 复用。
  *  公式形态与 createInitialPlayer 原内联逻辑逐字一致，不动。 */
-export function rollPotentialAndArchetype(background: 'street' | 'academy'): { potential: number; growthArchetype: GrowthArchetype } {
-  const basePotential = 75 + Math.floor(Math.random() * 11);
+export function rollPotentialAndArchetype(
+  background: 'street' | 'academy',
+  rng: () => number = random,
+): { potential: number; growthArchetype: GrowthArchetype } {
+  // 2026-12-04 潜力分布下调：旧 base = 75~85（street +7 → 82~92），导致人人 88+ OVR、生涯同质化。
+  // 新 base = 62~82（左偏三角分布：普通球员多、天才少），street +7 上限、academy -3 求稳。
+  // 目标是「可选天才但多数是普通球员」，而不是开局就注定名人堂。
+  const roll = rng();
+  const basePotential = Math.floor(62 + Math.pow(roll, 1.6) * 20); // 62~81，偏向低段
   let potential = background === 'street'
     ? clamp(basePotential + 7, 60, 99)
     : clamp(basePotential - 3, 60, 99);
   // 成长型隐藏 roll（M3）：早熟 20% / 标准 60% / 晚熟 20%。潜力微调 early -2 / late +1。
-  const growthRoll = Math.random();
+  const growthRoll = rng();
   const growthArchetype: GrowthArchetype = growthRoll < 0.2 ? 'early' : growthRoll < 0.8 ? 'standard' : 'late';
   if (growthArchetype === 'early') {
     potential = clamp(potential - 2, 60, 99);
@@ -108,6 +117,19 @@ export function rollPotentialAndArchetype(background: 'street' | 'academy'): { p
     potential = clamp(potential + 1, 60, 99);
   }
   return { potential, growthArchetype };
+}
+
+/**
+ * 由种子确定性地算出「潜力 + 成长型」（2026-12-04 种子闭环收尾）。
+ * 用独立的 PRNG 分支（`${seed}#potential`）而不是全局随机流，好处：
+ *   1) 建模页预览潜力时不会消耗主随机流，全球随机序列不受影响；
+ *   2) 同一种子必定得到同一潜力，预览=实际。
+ */
+export function rollPotentialFromSeed(
+  seed: string,
+  background: 'street' | 'academy',
+): { potential: number; growthArchetype: GrowthArchetype } {
+  return rollPotentialAndArchetype(background, createRandom(`${seed}#potential`));
 }
 
 /** 完整创建初始球员（纯函数，含随机项；store 只调它 + set） */

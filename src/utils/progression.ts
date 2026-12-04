@@ -1,3 +1,4 @@
+import { random } from './random';
 import type { Player } from '../types';
 import { calcOVR } from '../config/game-data';
 
@@ -32,10 +33,10 @@ export function calculateGrowthEfficiency(player: Player): number {
 
   // OVR >= potential：触及天赋天花板
   if (player.discipline >= 80) {
-    return 0.35 + Math.random() * 0.05; // 35%-40%
+    return 0.35 + random() * 0.05; // 35%-40%
   }
 
-  return 0.10 + Math.random() * 0.05; // 10%-15%
+  return 0.10 + random() * 0.05; // 10%-15%
 }
 
 /**

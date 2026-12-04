@@ -385,15 +385,15 @@ export const EventCard: React.FC = () => {
           }
 
           // 动态概率：dynamicProb 优先，否则降级为静态 probability。
-          // 2026-08-27 修复（用户要求"实际概率要比展示的高一点，大概高10%"）：
-          // 展示原始概率 rawProb，判定层仍走 eventProb.getEffectiveSuccessProb（+10% 乐观偏置）。
-          // 玩家看到的 X% 实际成功率 ≈ X+10%，消除"60-70% 还常失败"的挫败感。
+          // 2026-12-04：判定层已去掉隐藏的 +10% 乐观偏置（见 utils/eventProb.ts），
+          // 展示值现在就是真实成功率。这里只做 0~1 归一化与百分数写法兼容。
           const rawProb = choice.dynamicProb && player
             ? choice.dynamicProb(player)
             : (choice.probability ?? 0);
-          const displayProbNum = Number.isFinite(rawProb)
-            ? Math.max(0, Math.min(1, rawProb))
+          const normalizedProb = Number.isFinite(rawProb)
+            ? (rawProb > 1 ? rawProb / 100 : rawProb)
             : 1;
+          const displayProbNum = Math.max(0, Math.min(1, normalizedProb));
           const displayProb = `${Math.round(displayProbNum * 100)}%`;
           const probColor = displayProbNum >= 0.7 ? SUCCESS : displayProbNum >= 0.4 ? WARNING : DANGER;
           const isSelected = selectedIndex === i;

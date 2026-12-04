@@ -102,6 +102,35 @@ function checkEffect(ev: GameEvent, eff: EventEffect, kind: 'success' | 'failure
   }
 }
 
+// ========== 事件链校验：nextEventId 必须指向真实事件、不自指、阶段需有交集、不得成环 ==========
+const EVENT_BY_ID = new Map(EVENT_LIBRARY.map(e => [e.id, e]));
+
+function checkEventChain(ev: GameEvent): void {
+  if (!ev.nextEventId) return;
+  if (ev.nextEventId === ev.id) {
+    err(ev, `nextEventId 指向了自己，会形成自环`);
+    return;
+  }
+  const target = EVENT_BY_ID.get(ev.nextEventId);
+  if (!target) {
+    err(ev, `nextEventId "${ev.nextEventId}" 不存在于事件库`);
+    return;
+  }
+  const sharedStage = target.stage.some(st => ev.stage.includes(st));
+  if (!sharedStage) {
+    warn(ev, `nextEventId "${target.id}" 与本源事件的 stage 无交集（${ev.stage.join('/')} vs ${target.stage.join('/')}），结算时会被阶段校验拦截`);
+  }
+  // 环检测：沿 nextEventId 走最多 16 步
+  let cur: GameEvent | undefined = target;
+  for (let i = 0; i < 16 && cur; i++) {
+    if (cur.id === ev.id) {
+      err(ev, `nextEventId 链路成环（${ev.id} → ... → ${ev.id}）`);
+      return;
+    }
+    cur = cur.nextEventId ? EVENT_BY_ID.get(cur.nextEventId) : undefined;
+  }
+}
+
 // ========== 主校验 ==========
 function validateEvent(ev: GameEvent): void {
   // 1. 身份组必填
@@ -198,6 +227,7 @@ function main(): void {
 
   for (const ev of EVENT_LIBRARY) {
     validateEvent(ev);
+    checkEventChain(ev);
   }
   checkCoverage();
 

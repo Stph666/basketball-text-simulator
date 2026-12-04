@@ -57,6 +57,8 @@ export const NBA_EVENTS: GameEvent[] = [
 },
 {
   id: 'nba_mvp',
+  // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+  nextEventId: 'nba_record_chase',
   name: 'MVP候选',
   description: '赛季过半，你在MVP排行榜上位列前三，全美媒体都在讨论你是否能成为今年的MVP。',
   category: 'career',
@@ -604,6 +606,8 @@ export const NBA_EVENTS: GameEvent[] = [
 // {触发者: 联盟新设的季中锦标赛决赛 | 冲突: 真刀真枪争奖金荣誉 vs 为季后赛留力 | 时机: 十二月的决赛周}
 {
   id: 'nba_cup_knockout',
+  // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+  nextEventId: 'nba_franchise_record_night',
   name: '十二月的一座奖杯',
   description: '联盟新设的季中锦标赛打到了决赛。夺冠每人能拿一笔相当可观的奖金，奖杯也真金白银地摆在场地中央——可距离季后赛还有整整五个月，教练组内部对要不要真拼存在分歧。',
   category: 'opportunity',

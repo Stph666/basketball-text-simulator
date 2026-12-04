@@ -33,7 +33,9 @@ function makeUsHs(season = 2): Player {
 }
 
 function findComp(player: Player, id: string) {
-  return player.seasonCompetitions?.find(c => c.competitionId === id)!;
+  const found = (player.seasonCompetitions ?? []).find(c => c.competitionId === id);
+  if (!found) throw new Error(`赛季赛事 ${id} 不存在`);
+  return found;
 }
 
 // ---------- ① advanceSeasonCompetitions 预结算推进 ----------

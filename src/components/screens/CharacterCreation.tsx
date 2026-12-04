@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useGameStore } from '../../store/gameStore';
 import {
   ORIGINS, POSITIONS, FAMILIES,
@@ -10,7 +10,7 @@ import {
 import type { Origin, Position, Family, HighSchool, YouthClub, CoreAttribute } from '../../types';
 import { CORE_ATTRIBUTES, CORE_ATTRIBUTE_NAMES } from '../../types';
 import { getPotentialGrade } from '../../utils/player';
-import { computeInitialAttributes, rollPotentialAndArchetype } from '../../utils/playerFactory';
+import { computeInitialAttributes, rollPotentialAndArchetype, rollPotentialFromSeed } from '../../utils/playerFactory';
 
 // ======== 样式常量（苹果浅色主题：与 index.css :root token 对齐） ========
 const ACCENT = 'var(--accent)';
@@ -92,6 +92,8 @@ export const CharacterCreation: React.FC = () => {
 
   // 潜力预 roll（POTENTIAL_SOFT_CAP Q1）：预览=实际，重摇限 3 次
   const [potentialPreset, setPotentialPreset] = useState(() => rollPotentialAndArchetype('street'));
+  // 随机种子（2026-12-04 种子闭环）：留空 = 开新种子；填入归档里复制的种子 = 复现同一段生涯
+  const [seedInput, setSeedInput] = useState(() => useGameStore.getState().pendingSeed ?? '');
   const [rerollCount, setRerollCount] = useState(0);
 
   // ===== 派生数据 =====
@@ -140,8 +142,17 @@ export const CharacterCreation: React.FC = () => {
   // 潜力预览（POTENTIAL_SOFT_CAP Q1）：预 roll 的潜力 = 实战值（预览=实际）
   const previewPotential = potentialPreset.potential;
 
-  // 重摇潜力（限 3 次）
+  // 种子闭环（2026-12-04）：填了种子时，潜力由种子确定性推导 —— 预览=实际，重摇会破坏复现，故锁定。
+  useEffect(() => {
+    const s = seedInput.trim();
+    if (!s) return;
+    setPotentialPreset(rollPotentialFromSeed(s, background));
+    setRerollCount(0);
+  }, [seedInput, background]);
+
+  // 重摇潜力（限 3 次；有种子时锁定）
   const handleReroll = () => {
+    if (seedInput.trim()) return;
     if (rerollCount >= 3) return;
     setPotentialPreset(rollPotentialAndArchetype(background));
     setRerollCount(rerollCount + 1);
@@ -167,7 +178,12 @@ export const CharacterCreation: React.FC = () => {
       wingspan,
       developmentRoute: origin.region === 'china' ? developmentRoute : 'campus',
       background,
-      preset: potentialPreset,
+      // 有种子时用种子推导的潜力（与上方预览一致）；否则用自由重摇的结果
+      preset: seedInput.trim()
+        ? rollPotentialFromSeed(seedInput.trim(), background)
+        : potentialPreset,
+      // 空串交给 store 生成新种子；非空则原样使用（同种子=同生涯）
+      seed: seedInput.trim() || undefined,
     });
   };
 
@@ -1591,19 +1607,19 @@ export const CharacterCreation: React.FC = () => {
           </div>
           <button
             onClick={handleReroll}
-            disabled={rerollCount >= 3}
+            disabled={rerollCount >= 3 || !!seedInput.trim()}
             style={{
               marginTop: 8,
               padding: '6px 14px',
               fontSize: 12,
               borderRadius: 20,
               border: `1px solid ${BORDER}`,
-              background: rerollCount >= 3 ? 'transparent' : BG_CARD,
-              color: rerollCount >= 3 ? TEXT_MUTED : TEXT_PRIMARY,
-              cursor: rerollCount >= 3 ? 'not-allowed' : 'pointer',
+              background: (rerollCount >= 3 || seedInput.trim()) ? 'transparent' : BG_CARD,
+              color: (rerollCount >= 3 || seedInput.trim()) ? TEXT_MUTED : TEXT_PRIMARY,
+              cursor: (rerollCount >= 3 || seedInput.trim()) ? 'not-allowed' : 'pointer',
             }}
           >
-            🎲 重摇（{rerollCount}/3）
+            {seedInput.trim() ? '🔒 种子已锁定潜力' : `🎲 重摇（${rerollCount}/3）`}
           </button>
           <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 6 }}>
             潜力是 OVR 上限：到达后成长与事件收益大幅衰减；稀有事件可突破上限
@@ -1669,6 +1685,58 @@ export const CharacterCreation: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* 随机种子（种子闭环） */}
+        <div style={{ ...glassCard, padding: 16 }}>
+          <div style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: TEXT_MUTED,
+            marginBottom: 8,
+            textTransform: 'uppercase',
+            letterSpacing: 1,
+          }}>
+            随机种子 · 可选
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <input
+              value={seedInput}
+              onChange={e => setSeedInput(e.target.value)}
+              placeholder="留空 = 全新随机生涯；粘贴种子 = 复现该生涯"
+              style={{
+                flex: 1,
+                padding: '10px 14px',
+                borderRadius: RADIUS_SM,
+                border: `1px solid ${BORDER}`,
+                background: 'rgba(0,0,0,0.2)',
+                color: TEXT_PRIMARY,
+                fontSize: 13,
+                fontFamily: 'inherit',
+                outline: 'none',
+              }}
+            />
+            {seedInput.trim() ? (
+              <button
+                onClick={() => setSeedInput('')}
+                style={{
+                  padding: '8px 14px',
+                  fontSize: 12,
+                  borderRadius: RADIUS_SM,
+                  border: `1px solid ${BORDER}`,
+                  background: 'transparent',
+                  color: TEXT_SECONDARY,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                清空
+              </button>
+            ) : null}
+          </div>
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 8, lineHeight: 1.6 }}>
+            同一串种子 + 同一套选择 = 同一段生涯。退役后的总结卡会显示本段种子，可复制后在这里复现。
+          </div>
+        </div>
 
         {/* 按钮 */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>

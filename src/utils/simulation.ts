@@ -18,31 +18,6 @@ export function calculateTeamChampionProb(playerOvr: number, teamRating: number)
   return clamp(p, 0, 0.95);
 }
 
-/**
- * 计算球队夺冠概率，综合球队评分、球员 OVR 和季后赛增益。
- * @param teamRating  球队实力评分 (60-99)
- * @param playerOvr   球员 OVR (1-99)
- * @param playoffBoost 季后赛微操 Buff（0-1），由事件触发
- * @returns 夺冠概率 0-100（百分比）
- */
-export function calculateChampionshipProbability(
-  teamRating: number,
-  playerOvr: number,
-  playoffBoost: number = 0
-): number {
-  // 降级保护：若球队配置缺失 champOdds（如 CBA/Euroleague），用 rating 推算确保模拟绝不失效
-  const champOdds = Math.max(0.05, Math.min(0.8, (teamRating - 70) / 30 * 0.5));
-  // 综合权重：球队占 30%，球员占 70%
-  const weighted = teamRating * 0.3 + playerOvr * 0.7;
-  // 联盟夺冠阈值：综合评分需超过 70 才有争冠基础
-  const threshold = 70;
-  // 基础概率：超出阈值的部分映射到 0-100%
-  const baseProb = clamp((weighted - threshold) / 30, 0, 1) * 100;
-  // 乘以降级保护系数，加上季后赛增益
-  const finalProb = clamp(baseProb * champOdds * 5 + playoffBoost * 100, 0, 100);
-  return Math.round(finalProb * 10) / 10;
-}
-
 // ========== 各阶段联赛及格线（Baseline OVR）与基准数据 ==========
 const LEAGUE_BASELINE: Partial<Record<CareerStage, { baseOvr: number; ppg: number; rpg: number; apg: number }>> = {
   highSchool: { baseOvr: 30, ppg: 12, rpg: 4, apg: 3 },

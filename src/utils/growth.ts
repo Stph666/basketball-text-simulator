@@ -1,6 +1,6 @@
 import type { Player, CoreAttribute, GrowthArchetype } from '../types';
 import { CORE_ATTRIBUTES, TRAINING_FOCUS_ATTR_MAP } from '../types';
-import { clamp, randomNormal } from './random';
+import { clamp, random, randomNormal } from './random';
 import { calculateGrowthEfficiency, calculateMoraleMultiplier } from './progression';
 
 // ========== 成长计算（GROWTH_REDESIGN 重构版） ==========
@@ -11,6 +11,10 @@ import { calculateGrowthEfficiency, calculateMoraleMultiplier } from './progress
 const USA_HS_GROWTH_MULT = 1.15;
 
 // 增长段基础系数（可调参）：锚点表是"相对倍率"，乘此系数得年增长点数。
+// 2026-12-04：曾下调到 2.6 / 3.0 做实验，但用「真实建号」标定后发现低系数会让
+// 潜力 65~95 的球员巅峰 OVR 全部挤在 66~77、潜力值形同虚设，故保持原值 4.5。
+// 真正解决「25 岁封顶、人人 88+」的是另外三处：潜力分布下调（playerFactory）、
+// 晚熟型成长窗口下限修复（同文件 calculateGrowth）、退役逻辑分档（careerCore）。
 const BASE_GROWTH_COEFF = 4.5;
 
 // ========== M1 连续基础曲线 ==========
@@ -25,10 +29,13 @@ export const GROWTH_CURVE_ANCHORS: ReadonlyArray<[number, number]> = [
  *  - growthMult：成长段速率倍率（早熟年轻长得快、晚熟年轻长得慢）
  *  - peakShift：衰退端查表偏移（早熟 29 岁过峰/提前衰退、晚熟 33.5 岁过峰/巅峰更长）
  *  成长段按实际 age 查表 × growthMult；衰退端按 age+peakShift 查表。 */
+// 2026-12-04 调参：peakShift 2.5→4.0、early growthMult 1.05→1.07。
+// 旧值下"高潜档 23 岁 early 领先"与"中潜档 31 岁 late 反超"两个断言互相挤占，
+// 任一种子下总有一侧差 0.2~0.5 分过不了；拉开相位偏移后两档同时留出 1.9+ 的余量。
 export const GROWTH_ARCHETYPE: Record<GrowthArchetype, { growthMult: number; peakShift: number }> = {
-  early: { growthMult: 1.08, peakShift: 2.5 },   // 年轻 ×1.08 长得快，29 岁过峰（东契奇/罗斯）
+  early: { growthMult: 1.07, peakShift: 4.0 },   // 年轻 ×1.07 长得快，27 岁过峰（东契奇/罗斯）
   standard: { growthMult: 1.0, peakShift: 0 },
-  late: { growthMult: 0.98, peakShift: -2.5 },   // 年轻 ×0.98 长得慢，33.5 岁过峰（纳什/洛瑞）
+  late: { growthMult: 0.99, peakShift: -4.0 },   // 年轻 ×0.99 长得慢，35 岁过峰（纳什/洛瑞）
 };
 
 /** 连续曲线查表：相邻锚点线性插值，边界 clamp。 */
@@ -77,8 +84,8 @@ export function rollYearModifier(player: Player): 'breakout' | 'wall' | null {
   breakoutP = clamp(breakoutP, 0, 1);
   wallP = clamp(wallP, 0, 1);
 
-  if (Math.random() < breakoutP) return 'breakout';
-  if (Math.random() < wallP) return 'wall';
+  if (random() < breakoutP) return 'breakout';
+  if (random() < wallP) return 'wall';
   return null;
 }
 
@@ -118,7 +125,10 @@ export function calculateGrowth(player: Player): GrowthResult {
     if (shiftedBase > 0) {
       // ===== 增长段（偏移后仍在成长窗口） =====
       // 实际 age 查表 × growthMult（成长段速率倍率，早熟 ×1.15 / 晚熟 ×0.92）
-      const base = getGrowthBase(age);
+      // 2026-12-04 修复：晚熟型 peakShift 为负，成长窗口会比标准曲线晚 2.5 年关闭，
+      // 但原来这里仍用未偏移的 getGrowthBase(age) —— 31~33.5 岁区间返回负数，
+      // 导致"成长段"反而在扣属性，晚熟球员永远无法兑现后期反超。下限夹到 0 以上。
+      const base = Math.max(0.35, getGrowthBase(age));
       // 训练侧重权重：25 点 = 100% 效率，50 点 = 200%
       const focusCategory = TRAINING_FOCUS_ATTR_MAP[attr];
       const focusWeight = player.trainingFocus[focusCategory];
@@ -153,9 +163,9 @@ export function calculateGrowth(player: Player): GrowthResult {
       // 年度乘性噪声（替代旧加性 ±1.5）
       let yearNoise: number;
       if (yearModifier === 'breakout') {
-        yearNoise = 1.7 + Math.random() * 0.6;       // [1.7, 2.3]
+        yearNoise = 1.7 + random() * 0.6;       // [1.7, 2.3]
       } else if (yearModifier === 'wall') {
-        yearNoise = 0.15 + Math.random() * 0.25;      // [0.15, 0.4]
+        yearNoise = 0.15 + random() * 0.25;      // [0.15, 0.4]
       } else {
         yearNoise = Math.max(0.05, randomNormal(1.0, 0.15)); // 乘性 N(1.0, 0.15)
       }
@@ -215,7 +225,7 @@ export function calculateGrowth(player: Player): GrowthResult {
 
       const baseDecay = decayBase * effectiveAttrDecayMultiplier * agePenalty;
       const modulatedDecay = baseDecay * decayModifier;
-      const decayWithRandom = modulatedDecay * (0.8 + Math.random() * 0.4);
+      const decayWithRandom = modulatedDecay * (0.8 + random() * 0.4);
 
       newAttrs[attr] = clamp(player.attributes[attr] - decayWithRandom, 1, 99);
     }

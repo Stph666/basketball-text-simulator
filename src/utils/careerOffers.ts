@@ -3,7 +3,7 @@
 import type { Player, CollegeOffer, TeamOffer } from '../types';
 import { NBA_TEAMS, COLLEGES_CN, COLLEGES_US, CBA_TEAMS, EUROLEAGUE_TEAMS } from '../config/game-data';
 import { HONOR_TITLES } from '../config/honors';
-import { clamp, randomNormal } from './random';
+import { clamp, random, randomNormal } from './random';
 
 export function calculateDraftPosition(player: Player): { position: number; team: { id: string; name: string; city: string } } {
   const marketScore = Math.min(20, player.marketValue / 500000);
@@ -162,9 +162,9 @@ export function generateFreeAgentOffers(player: Player, freshGraduate = false): 
   };
 
   const calcYears = (): number => {
-    if (ovr >= 85) return 3 + Math.floor(Math.random() * 3);
-    if (ovr >= 75) return 2 + Math.floor(Math.random() * 3);
-    return 1 + Math.floor(Math.random() * 3);
+    if (ovr >= 85) return 3 + Math.floor(random() * 3);
+    if (ovr >= 75) return 2 + Math.floor(random() * 3);
+    return 1 + Math.floor(random() * 3);
   };
 
   const getRole = (): string => {

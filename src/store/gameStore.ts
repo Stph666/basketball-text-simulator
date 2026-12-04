@@ -9,7 +9,7 @@ import {
   CBA_TEAMS,
   AVAILABLE_ASSETS,
 } from '../config/game-data';
-import { clamp } from '../utils/random';
+import { clamp, setRandomSeed } from '../utils/random';
 import { formatWealth } from '../utils/format';
 import { isTrainingFocusValid } from '../utils/training';
 import { simulateSeasonStats } from '../utils/simulation';
@@ -97,6 +97,11 @@ export interface GameState {
   seasonHonorsPopup: import('../types').HonorEntry[] | null;
   // 事件触发次数追踪（用于 maxTriggersPerCareer 校验）
   eventTriggerCounts: Record<string, number>;
+  // 本段生涯的随机种子（2026-12-04 种子闭环：可复制、可复现；archived 时写入档案）
+  runSeed: string;
+  // 从归档「用该种子重开」带到建号页的种子（transient，建号后清空）
+  pendingSeed: string | null;
+  setPendingSeed: (seed: string | null) => void;
   // 声音：双通道（背景音乐 / 按钮音效），各自独立音量与静音
   bgmVolume: number;
   bgmMuted: boolean;
@@ -178,11 +183,15 @@ export const useGameStore = create<GameState>((set, get) => ({
   newsBriefing: [],
   seasonHonorsPopup: null,
   eventTriggerCounts: {},
+  runSeed: '',
+  pendingSeed: null,
 
   // ===== 基础 Actions =====
   setScreen: (screen) => set({ screen }),
 
   setNotification: (msg) => set({ notification: msg }),
+
+  setPendingSeed: (seed) => set({ pendingSeed: seed }),
 
   // ===== 彻底重置并回到创建页（意外结算页「重新开始」用） =====
   restartCareer: () => {
@@ -273,7 +282,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   // ===== 创建球员 =====
   createPlayer: (data) => {
     // DECOUPLING 批2：数值生成下沉 utils/playerFactory.createInitialPlayer，store 只调函数 + set。
-    const player = createInitialPlayer(data);
+    // 2026-12-04 种子闭环：若玩家指定了种子则用它播种（同种子=同生涯），否则内部生成新种子。
+    const runSeed = setRandomSeed(data.seed ?? null);
+    const player = createInitialPlayer({ ...data, seed: runSeed });
     set({
       player,
       screen: 'careerHub',
@@ -293,6 +304,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonHonorsPopup: null,
       lastEventResult: null,
       notification: null,
+      runSeed,
+      pendingSeed: null,
     });
     // 开新档：清掉旧存档（如有），避免与新手生涯混淆
     clearSave();

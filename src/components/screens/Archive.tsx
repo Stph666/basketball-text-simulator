@@ -14,6 +14,7 @@ const TEXT_PRIMARY = 'var(--text-primary)';
 const TEXT_SECONDARY = 'var(--text-secondary)';
 const TEXT_MUTED = 'var(--text-muted)';
 const BORDER = 'var(--border-color)';
+const ACCENT = 'var(--accent, #ff6b35)';
 
 function timeAgo(ts: number): string {
   const diff = Date.now() - ts;
@@ -68,6 +69,13 @@ export const Archive: React.FC = () => {
       // fallback：弹一个 prompt 让用户手动复制
       window.prompt('复制种子：', e.seed);
     }
+  };
+
+  // 种子闭环：把该段种子带进建号页（走 store 的 pendingSeed → CharacterCreation 预填）
+  const replaySeed = (e: CareerArchiveEntry) => {
+    if (!e.seed) return;
+    useGameStore.getState().setPendingSeed(e.seed);
+    useGameStore.getState().restartCareer();
   };
 
   const openSummary = (e: CareerArchiveEntry) => {
@@ -215,6 +223,19 @@ export const Archive: React.FC = () => {
                     transition: 'all 0.15s',
                   }}
                 >{copiedId === e.id ? '✓ 已复制' : '复制'}</button>
+                <button
+                  onClick={() => replaySeed(e)}
+                  title="用这个种子重新开一段生涯"
+                  style={{
+                    marginLeft: 6,
+                    background: 'rgba(255,107,53,0.1)',
+                    border: '1px solid rgba(255,107,53,0.35)',
+                    color: ACCENT,
+                    padding: '3px 12px', borderRadius: 999,
+                    fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                    transition: 'all 0.15s',
+                  }}
+                >↻ 重开</button>
               </div>
             </div>
           );

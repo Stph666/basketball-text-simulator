@@ -523,6 +523,7 @@ export const Retirement: React.FC = () => {
   const setScreen = useGameStore(s => s.setScreen);
   const restartCareer = useGameStore(s => s.restartCareer);
   const setSummaryCardFallback = useGameStore(s => s.setSummaryCardFallback);
+  const runSeed = useGameStore(s => s.runSeed);
   // 折叠状态（必须在所有 early-return 之前声明以满足 Rules of Hooks）
   const [showOtherLeagues, setShowOtherLeagues] = useState(false);
   const [showHistoryTable, setShowHistoryTable] = useState(false);
@@ -581,7 +582,7 @@ export const Retirement: React.FC = () => {
         evaluation: grade,
         ending,
         era,
-        seed: String(player.id ?? ''),
+        seed: runSeed || String(player.id ?? ''),
         snapshot: JSON.stringify(player),
       };
       appendArchive(entry);

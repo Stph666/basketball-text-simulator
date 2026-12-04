@@ -5,6 +5,8 @@ import { clamp } from '../../utils/random';
 export const NBA_PLAYOFF_EVENTS: GameEvent[] = [
 {
     id: 'nba_championship',
+    // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+    nextEventId: 'nba_hof_discussion',
     name: '总决赛决战：奥布莱恩杯',
     description: '经历了常规赛与季后赛的残酷厮杀，你所在的球队杀入了总决赛抢七大战！距离奥布莱恩杯仅剩最后48分钟。',
     category: 'match',
@@ -204,6 +206,8 @@ export const NBA_PLAYOFF_EVENTS: GameEvent[] = [
 // {触发者: 常规赛战绩远逊于你们的对手 | 冲突: 主动请缨锁死对方核心 vs 按原部署稳扎稳打 | 时机: 首轮 0-2 落后回到主场的背水一战}
 {
   id: 'nba_playoff_upset',
+  // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+  nextEventId: 'nba_playoff_hero',
   name: '常规赛第一的第三场',
   description: '你们是常规赛战绩第一，对手是最后一张门票挤进来的第八种子。可两个客场打完，比分是 0 比 2。回到主场的更衣室里没人说话，所有人都在等有人先开口。',
   category: 'match',

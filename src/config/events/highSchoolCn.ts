@@ -59,6 +59,8 @@ export const HIGH_SCHOOL_CN_EVENTS: GameEvent[] = [
   },
 {
     id: 'hs_cn_provincial_camp',
+    // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+    nextEventId: 'hs_cn_combine_burst',
     name: '省队训练营选拔',
     description: '省体育局举办了青少年篮球训练营，全省最优秀的年轻球员都来了。',
     category: 'daily',
