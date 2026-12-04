@@ -105,6 +105,9 @@ export interface GameState {
   // 从归档「用该种子重开」带到建号页的种子（transient，建号后清空）
   pendingSeed: string | null;
   setPendingSeed: (seed: string | null) => void;
+  // 首页直接选「自建 / 抽卡」后带进建号页的建号模式（transient，进页面即消费）
+  pendingBuildMode: 'custom' | 'classic' | null;
+  setPendingBuildMode: (mode: 'custom' | 'classic' | null) => void;
   // 声音：双通道（背景音乐 / 按钮音效），各自独立音量与静音
   bgmVolume: number;
   bgmMuted: boolean;
@@ -189,6 +192,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   eventTriggerCounts: {},
   runSeed: '',
   pendingSeed: null,
+  pendingBuildMode: null,
 
   // ===== 基础 Actions =====
   setScreen: (screen) => set({ screen }),
@@ -196,6 +200,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   setNotification: (msg) => set({ notification: msg }),
 
   setPendingSeed: (seed) => set({ pendingSeed: seed }),
+
+  setPendingBuildMode: (mode) => set({ pendingBuildMode: mode }),
 
   // ===== 彻底重置并回到创建页（意外结算页「重新开始」用） =====
   restartCareer: () => {

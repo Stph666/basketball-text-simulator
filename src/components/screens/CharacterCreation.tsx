@@ -108,7 +108,10 @@ export const CharacterCreation: React.FC = () => {
   const [youthClub, setYouthClub] = useState<YouthClub>(YOUTH_CLUBS_CN[0]);
   const [background, setBackground] = useState<'street' | 'academy'>('street');
   // ===== 经典模式（抽卡建号）状态 =====
-  const [buildMode, setBuildMode] = useState<'custom' | 'classic'>('custom');
+  // 首页「开始生涯 · 抽卡」会通过 pendingBuildMode 预选模式，进页面即消费
+  const [buildMode, setBuildMode] = useState<'custom' | 'classic'>(
+    () => useGameStore.getState().pendingBuildMode ?? 'custom',
+  );
   const [classic, setClassic] = useState<ClassicBuildState | null>(null);
   const [classicFlash, setClassicFlash] = useState<string | null>(null);
 
@@ -174,6 +177,12 @@ export const CharacterCreation: React.FC = () => {
     if (!s) return;
     setGrowthArchetypePreset(rollPotentialFromSeed(s, background, bodyBuild, origin).growthArchetype);
   }, [seedInput, background, bodyBuild, origin]);
+
+  // 首页带来的建号模式是一次性的：消费掉，避免下次「开始生涯」还停在抽卡模式
+  useEffect(() => {
+    const pending = useGameStore.getState().pendingBuildMode;
+    if (pending) useGameStore.getState().setPendingBuildMode(null);
+  }, []);
 
   // 重新随机成长型（2026-12-04）：潜力不再可变，只允许换曲线形状（早熟/标准/晚熟）
   const handleRerollGrowth = () => {
