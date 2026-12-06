@@ -352,6 +352,7 @@ export const NBA_EVENTS: GameEvent[] = [
         text: '公开发声表达不满，炮轰评选机制存在偏见',
         probability: 0.50,
         effects: [
+          { type: 'attr', target: 'shooting', value: 2, feedback: '你把炮轰的怒火转化成了每天多投 300 个三分。' },
           { type: 'meta', target: 'fame', value: 12, feedback: '你的硬刚言论引爆了全美社媒讨论，多位名宿与大批球迷站出来为你鸣不平，声浪的暴涨反而让你成了最具话题度的球星。' },
           { type: 'meta', target: 'discipline', value: -2, feedback: '松散的应对让你的纪律评分受损。' },
           { type: 'meta', target: 'morale', value: 4, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
@@ -444,6 +445,7 @@ export const NBA_EVENTS: GameEvent[] = [
         text: '保持高强度特训，尽可能延长赛场竞技状态',
         probability: 0.70,
         effects: [
+          { type: 'attr', target: 'teamwork', value: 2, feedback: '你开始真正把经验交给年轻人，也更懂得如何在体系里打球。' },
           { type: 'meta', target: 'morale', value: 5, feedback: '你在训练馆里付出了比年轻人加倍的汗水，用极度自律的职业态度维持着赛场竞争力。' },
           { type: 'meta', target: 'fame', value: 8, feedback: '你的名气随着这件事进一步水涨船高，路人缘更胜以往。' },
         ],
@@ -493,6 +495,7 @@ export const NBA_EVENTS: GameEvent[] = [
         text: '轻松参与，享受表演',
         probability: 0.70,
         effects: [
+          { type: 'marketValue', target: 'marketValue', value: 20, feedback: '全明星周末的曝光让你的商业估值顺势上了一个台阶。' },
           { type: 'meta', target: 'fame', value: 8, feedback: '你用娱乐精神奉献了一场欢乐的全明星赛。' },
           { type: 'meta', target: 'morale', value: 4, feedback: '与球星同场让你身心放松，状态恢复了不少。' },
         ],
@@ -540,6 +543,7 @@ export const NBA_EVENTS: GameEvent[] = [
         return clamp(0.84 + (discipline - 80) * 0.008, 0.55, 0.96);
       },
       effects: [
+        { type: 'marketValue', target: 'marketValue', value: 15, feedback: '管理层的信任让外界开始把你当成球队的长期资产。' },
         { type: 'meta', target: 'discipline', value: 5, feedback: '总经理愣了一下，然后很认真地记下了这句话。三个月后，球队续约了两位老将——你没有被交易。' },
         { type: 'meta', target: 'morale', value: 4, feedback: '你选择了不伸手，反而拿到了更稳的位置。这在联盟里是稀缺品。' },
         { type: 'meta', target: 'marketability', value: 5, feedback: '"忠诚"在这个时代是奢侈品，赞助商比球迷更清楚它的价格。' },
@@ -576,6 +580,7 @@ export const NBA_EVENTS: GameEvent[] = [
         return clamp(0.58 + (fame - 80) * 0.010, 0.28, 0.90);
       },
       effects: [
+        { type: 'marketValue', target: 'marketValue', value: 25, feedback: '队长身份带来的曝光，直接写进了你的商业估值。' },
         { type: 'meta', target: 'fame', value: 20, feedback: '话音刚落，演播室炸了。老将在镜头前红了眼眶，这条视频二十四小时播放量破亿——而你是按下播放键的人。' },
         { type: 'meta', target: 'morale', value: 5, feedback: '正赛暂停时他抱着球过来跟你说了句谢谢，你说这话应该由你说。' },
         { type: 'meta', target: 'marketability', value: 6, feedback: '"有人情味"成了你商业形象的新标签，几个国民品牌的接洽接踵而至。' },
@@ -744,6 +749,7 @@ export const NBA_EVENTS: GameEvent[] = [
         return clamp(0.80 + (discipline - 80) * 0.008, 0.48, 0.95);
       },
       effects: [
+        { type: 'wealth', target: 'wealth', value: 30, feedback: '名人堂话题带来的关注度，让一份纪念版代言顺利签下。' },
         { type: 'meta', target: 'discipline', value: 4, feedback: '你没接那个话茬。更衣室里的年轻球员后来跟人说，那一推比任何演讲都更像老将。' },
         { type: 'meta', target: 'morale', value: 3, feedback: '你把注意力整块搬回了训练馆。赛季结束时，那篇专栏没人再提了。' },
       ],

@@ -141,6 +141,7 @@ export const COLLEGE_US_EVENTS: GameEvent[] = [
         text: '再打磨一年，大二继续征战 NCAA',
         probability: 1,
         effects: [
+          { type: 'attr', target: 'shooting', value: 2, feedback: '留在学校的那一年，你把投篮练成了招牌。' },
           { type: 'meta', target: 'fame', value: 3, feedback: '你决定留校继续征战 NCAA，打磨技术的同时让球探更坚定地记住你。' },
         ],
       },

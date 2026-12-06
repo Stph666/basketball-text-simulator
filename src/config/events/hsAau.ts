@@ -227,6 +227,7 @@ export const HS_AAU_EVENTS: GameEvent[] = [
         text: '暂缓签约，先专注赛场打出名堂',
         probability: 0.9,
         effects: [
+          { type: 'wealth', target: 'wealth', value: 2, feedback: '你只收了能收的部分，账户里多了第一笔像样的钱。' },
           { type: 'meta', target: 'fame', value: 4, feedback: '你礼貌婉拒了品牌方的邀请，专心备战。这份淡定反而让品牌方对你评价更高。' },
           { type: 'meta', target: 'purity', value: 2, feedback: '你保持着职业球员的纯粹与专注，形象干净。' },
         ],
@@ -318,6 +319,7 @@ export const HS_AAU_EVENTS: GameEvent[] = [
         probability: 0.80,
         dynamicProb: (p: Player) => Math.min(0.95, Math.max(0.60, 0.80 + (p.discipline - 50) * 0.006)),
         effects: [
+          { type: 'attr', target: 'athleticism', value: 1, feedback: '全勤的夏训把体能底子垫厚了一层。' },
           { type: 'meta', target: 'discipline', value: 6, feedback: '你坐在教室里补完了所有笔记，教务处把你的名字从警告名单上划掉了。' },
           { type: 'meta', target: 'morale', value: 4, feedback: '班主任破天荒地在走廊上跟你聊了十分钟篮球，说他儿子也是你的球迷。' },
         ],

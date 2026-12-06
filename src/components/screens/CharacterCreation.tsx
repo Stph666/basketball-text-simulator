@@ -162,7 +162,7 @@ export const CharacterCreation: React.FC = () => {
     return computeInitialAttributes({ origin, position, family, highSchool, youthClub }, bodyBuild, false);
   }, [origin, position, family, highSchool, youthClub, bodyBuild]);
 
-  const previewOVR = useMemo(() => calcOVR(previewAttrs, position.id), [previewAttrs]);
+  const previewOVR = useMemo(() => calcOVR(previewAttrs, position.id), [previewAttrs, position.id]);
 
   // 潜力预览（2026-12-04 可玩性改造）：潜力完全由建模 + 出身 + 启蒙决定，玩家所见即所得。
   // bodyBuild 依赖身高/体重/臂展，所以拖动滑杆时潜力会实时变化 —— 这就是"建模决定天赋"。

@@ -220,6 +220,7 @@ export const CROSS_STAGE_EVENTS: GameEvent[] = [
       text: '婉拒邀请，保持专注与纯粹',
       probability: 1.0,
       effects: [
+        { type: 'wealth', target: 'wealth', value: 8, feedback: '你只签了一支本地品牌，钱不多，但每一分都心安。' },
         { type: 'meta', target: 'purity', value: 4, feedback: '你礼貌谢绝了赞助商的邀约，将所有精力倾注在球场上，心无旁骛。' },
         { type: 'meta', target: 'morale', value: 2, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
       ],
@@ -246,6 +247,7 @@ export const CROSS_STAGE_EVENTS: GameEvent[] = [
         return clamp(prob, 0.70, 0.98);
       },
       effects: [
+        { type: 'marketValue', target: 'marketValue', value: 10, feedback: '得体的应对让品牌方更放心把形象交给你。' },
         { type: 'meta', target: 'purity', value: 4, feedback: '你得体地化解了记者的挑拨，公开发声支持团队。你的高情商与职业素养赢得了更衣室与教练组的信任。' },
         { type: 'meta', target: 'morale', value: 5, feedback: '良好的结果让你心情大好，竞技斗志愈发昂扬。' },
       ],

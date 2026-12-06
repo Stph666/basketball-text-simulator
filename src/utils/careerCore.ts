@@ -585,7 +585,7 @@ export function advanceSeasonCore(
     const seasonPart = selectEvents(
       filterEvents(updatedPlayer, triggerCounts, 'hs_season', silent), 0, phaseMax, yearsInStage, silent, triggerCounts);
     const aauPart = selectEvents(
-      filterEvents(updatedPlayer, triggerCounts, 'hs_aau', silent), 0, phaseMax, yearsInStage, silent, triggerCounts);
+      filterEvents(updatedPlayer, triggerCounts, 'hs_aau', silent), 0, phaseMax, yearsInStage, silent, triggerCounts, false);
     newEvents = [...seasonPart, ...aauPart];
   } else if (updatedPlayer.careerStage === 'highSchool' && updatedPlayer.origin.region === 'china' && updatedPlayer.developmentRoute === 'campus') {
     // 国内校园线：耐高 CHBL 相位（hs_cn_* 无 gamePhase，filterEvents 不过滤未设置者，照常入池）
@@ -597,11 +597,19 @@ export function advanceSeasonCore(
     const available = filterEvents(updatedPlayer, triggerCounts, gamePhase, silent);
     const mainPart = selectEvents(available, 0, phaseMax, yearsInStage, silent, triggerCounts);
     // 休赛期节点：赛季末追加一次 offseason 相位抽取（池为空时零开销）。
-    // ⚠️ filterEvents 对「未设 gamePhase 的事件」全相位放行（events.ts:45，chbl 分支依赖此行为），
-    //    必须二次过滤，否则职业库 49 个无相位事件会双重入池、触发率翻倍（见 OFFSEASON_PHASE Q3）。
+    // 2026-12 修正（用户反馈「后期每季都是同样的事件」）：
+    // 旧版这里二次过滤成「只保留显式声明 gamePhase:'offseason' 的事件」，而 nba 阶段这类
+    // 事件只有 7 条、扣掉 maxTriggersPerCareer 用尽的之后，老将期每季只剩
+    // `nba_late_body_maintenance` 一条可抽 —— 实测它在 30 段生涯里被抽中 91 次，
+    // 单段生涯连续 7 季出现。现在改为：允许"未设 gamePhase（全相位通用）"的事件也参与
+    // 休赛期抽取，同时用 usedIds 去重，避免同一个事件在常规赛与休赛期各弹一次。
+    const mainIds = new Set(mainPart.map(ev => ev.id));
     const offseasonPool = filterEvents(updatedPlayer, triggerCounts, 'offseason', silent)
-      .filter(ev => ev.gamePhase === 'offseason');
-    const offseasonPart = selectEvents(offseasonPool, 0, Math.max(1, evMax - mainPart.length), yearsInStage, silent, triggerCounts);
+      .filter(ev => ev.gamePhase === 'offseason' || ev.gamePhase === undefined)
+      .filter(ev => !mainIds.has(ev.id));
+    // applySlotMin=false：休赛期是本季第二次抽取，分类 min 已在常规赛相位满足，
+    // 再强制一次会让"休赛期唯一可重复的 discipline 事件"垄断老将期（实测 92/498）。
+    const offseasonPart = selectEvents(offseasonPool, 0, Math.max(1, evMax - mainPart.length), yearsInStage, silent, triggerCounts, false);
     newEvents = [...mainPart, ...offseasonPart];
 
     // 总量下限兜底（2026-12 修复）：上面两个相位都是 min=0 抽取，实测平均只有 1.0~1.5 个/赛季，
@@ -611,7 +619,7 @@ export function advanceSeasonCore(
       const used = new Set(newEvents.map(ev => ev.id));
       const restPool = [...available, ...offseasonPool].filter(ev => !used.has(ev.id));
       const need = Math.min(evMin - newEvents.length, Math.max(0, evMax - newEvents.length));
-      const topUp = selectEvents(restPool, need, need, yearsInStage, true, triggerCounts);
+      const topUp = selectEvents(restPool, need, need, yearsInStage, true, triggerCounts, false);
       newEvents = [...newEvents, ...topUp.filter(ev => !used.has(ev.id))];
     }
   }
@@ -874,6 +882,15 @@ export function resolveEventCore(
   if (updatedPlayer.potential !== beforePotential) {
     effectDescs.unshift(`✦ 潜力上限突破：${beforePotential} → ${updatedPlayer.potential}`);
     updatedPlayer.seasonFeedback.push(`📰 潜力上限获球探圈重新评估，上调至 ${updatedPlayer.potential}`);
+  }
+
+  // 跨赛季剧情旗标（2026-12-06）：给玩家一个"这个选择以后会被提起"的确定性信号，
+  // 否则玩家只看到属性/士气数字，感知不到选择被记住了。
+  const beforeFlags = player.storyFlags ?? {};
+  const afterFlags = updatedPlayer.storyFlags ?? {};
+  const flagKeys = Object.keys(afterFlags).filter(k => (afterFlags[k] ?? 0) !== (beforeFlags[k] ?? 0));
+  if (flagKeys.length > 0) {
+    effectDescs.push('🔗 埋下伏笔（这个选择会在之后的赛季里被提起）');
   }
 
   const eventResult: LastEventResult = {

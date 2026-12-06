@@ -194,6 +194,7 @@ export const HIGH_SCHOOL_CN_EVENTS: GameEvent[] = [
           return clamp(0.80 + (score - 50) * 0.01, 0.40, 0.95);
         },
         effects: [
+          { type: 'attr', target: 'playmaking', value: 1, feedback: '复习时的专注力迁移到了球场视野上，你读比赛更清楚了。' },
           { type: 'meta', target: 'discipline', value: 3, feedback: '两个星期的闭关刷题让排名回升了近百名。班主任终于松口："成绩稳住，球场随你去。"' },
           { type: 'meta', target: 'morale', value: 3, feedback: '悬着的心落了地，回到球场那天，你格外珍惜每一次触球。' },
         ],
@@ -349,6 +350,7 @@ export const HIGH_SCHOOL_CN_EVENTS: GameEvent[] = [
           return clamp(0.80 + (score - 50) * 0.01, 0.40, 0.95);
         },
         effects: [
+          { type: 'wealth', target: 'wealth', value: 1, feedback: '你把省下的钱存了起来，这笔小钱在后来成了你的第一笔启动资金。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '教练听完只说了一句"早干嘛去了"，转头就帮你申请了体育生的装备补助。新鞋上脚那天，全队起哄让你请喝汽水。' },
           { type: 'meta', target: 'discipline', value: 2, feedback: '开口比想象中难，但你学会了把自己的难处摆到桌面上。' },
         ],
@@ -383,6 +385,7 @@ export const HIGH_SCHOOL_CN_EVENTS: GameEvent[] = [
           return clamp(0.55 + (score - 50) * 0.012, 0.15, 0.92);
         },
         effects: [
+          { type: 'attr', target: 'defense', value: 1, feedback: '班主任那句"先学会吃苦"被你带进了防守端的每一次横移。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '班主任盯着数据单看了半分钟，最终在特长栏签了字："联赛可以打，每科都得过及格线。"走出办公室时，你头一回觉得自己被当成了大人。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '去向落定的那个晚上，你睡了半年来最踏实的一觉。' },
         ],
@@ -646,6 +649,7 @@ export const HIGH_SCHOOL_CN_EVENTS: GameEvent[] = [
           return clamp(0.55 + (score - 50) * 0.012, 0.15, 0.92);
         },
         effects: [
+          { type: 'attr', target: 'shooting', value: 1, feedback: '家里的支持让你能安心加练投篮，手感稳定了一些。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '那晚之后，你的训练计划表上多出你自己加的一栏："成绩自证"。说出去的话，得自己兜底。' },
           { type: 'meta', target: 'morale', value: 4, feedback: '爸最终收起了表格："路是你自己的。摔了跟头，别怪家里没提醒。"这是他表达信任的方式。' },
         ],
@@ -663,6 +667,7 @@ export const HIGH_SCHOOL_CN_EVENTS: GameEvent[] = [
           return clamp(0.80 + (score - 50) * 0.01, 0.40, 0.95);
         },
         effects: [
+          { type: 'attr', target: 'finishing', value: 1, feedback: '你开始每天多练半小时篮下终结。' },
           { type: 'meta', target: 'discipline', value: 3, feedback: '既然说不服，那就做给他们看。一个月，两本写满的错题本。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '成绩单递过去，妈没说话，把它和你的比赛剪报钉在了同一块软木板上。' },
         ],

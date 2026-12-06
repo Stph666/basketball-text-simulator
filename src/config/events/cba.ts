@@ -186,6 +186,7 @@ export const CBA_EVENTS: GameEvent[] = [
           return clamp(0.55 + (score - 66) * 0.012, 0.15, 0.92);
         },
         effects: [
+          { type: 'attr', target: 'shooting', value: 2, feedback: '你把嘘声变成了训练馆里的加练次数。' },
           { type: 'meta', target: 'fame', value: 6, feedback: '那段绕场致意的视频传了一整晚，评论区吵翻了天，但点赞最高的一条写着：输球没输人。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '看台角落有个孩子举着你的名字喊了很久，你把手腕上缠完的腕带抛给了他。' },
         ],
@@ -420,6 +421,7 @@ export const CBA_EVENTS: GameEvent[] = [
           return clamp(0.80 + (score - 66) * 0.01, 0.40, 0.95);
         },
         effects: [
+          { type: 'attr', target: 'athleticism', value: 1, feedback: '板凳席上的每一天，你都用来补身体。' },
           { type: 'meta', target: 'morale', value: 2, feedback: '老队长替你跑了一趟办公室。第二天训练结束，教练把你加练了四十分钟折返——雪藏解除的方式很教练，但解除了。' },
           { type: 'meta', target: 'discipline', value: 3, feedback: '那四十分钟折返你一组没落。跑完吐了，吐完把最后两组跑完了。' },
         ],
@@ -509,6 +511,7 @@ export const CBA_EVENTS: GameEvent[] = [
           return clamp(0.55 + (score - 66) * 0.012, 0.15, 0.92);
         },
         effects: [
+          { type: 'attr', target: 'defense', value: 1, feedback: '你学会了在争议判罚后更干净地防守。' },
           { type: 'meta', target: 'fame', value: 12, feedback: '"我希望那两次走步，裁判自己回家也能看三遍。"这段采访当晚被剪成短视频，播放量是球队官微一个月的总和。' },
           { type: 'meta', target: 'morale', value: 4, feedback: '说出口的那半分钟，你后背是麻的。回到大巴上，老队长发来两个字：解气。' },
         ],
@@ -527,6 +530,7 @@ export const CBA_EVENTS: GameEvent[] = [
           return clamp(0.80 + (score - 66) * 0.01, 0.40, 0.95);
         },
         effects: [
+          { type: 'attr', target: 'playmaking', value: 1, feedback: '你开始用传球回应哨声。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '申诉材料你整理到凌晨，两次走步的帧号标得清清楚楚。两周后裁判内部评议的反馈传回来：一次误判，已记入考核。' },
           { type: 'meta', target: 'morale', value: 2, feedback: '没有热搜，没有罚单。下一场那个裁判吹你队的比赛，尺度明显干净了很多——圈内人管这叫"懂事"。' },
         ],
@@ -632,6 +636,7 @@ export const CBA_EVENTS: GameEvent[] = [
           return clamp(0.80 + (score - 66) * 0.01, 0.40, 0.95);
         },
         effects: [
+          { type: 'attr', target: 'defense', value: 1, feedback: '被横扫的那个夏天，你把防守脚步磨了一遍又一遍。' },
           { type: 'meta', target: 'discipline', value: 3, feedback: '复盘会上教练只讲了一句话："接受差距是变强的第一步。"你把这句话抄在了休赛期计划的第一页。' },
           { type: 'meta', target: 'morale', value: 2, feedback: '第四节你坐在替补席，看着提上来的二队小孩投进了生涯第一个季后赛进球。你没鼓掌，但心里松了一块。' },
         ],
@@ -775,6 +780,7 @@ export const CBA_EVENTS: GameEvent[] = [
           return clamp(0.55 + (score - 66) * 0.012, 0.15, 0.92);
         },
         effects: [
+          { type: 'attr', target: 'playmaking', value: 2, feedback: '当队长逼着你把全队串联起来，组织能力涨得很快。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '袖标缝上球衣那天，你的训练日志换了个本子。扉页写了一行小字：别让这两个字丢人。' },
           { type: 'meta', target: 'fame', value: 10, feedback: '《队史最年轻队长之一》的标题登上了本地媒体。采访里你被问到"凭什么"，你指了指训练馆："凭这。"队里最老的队员在旁边笑了。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '第一次以队长身份站上中圈，你听见主场广播把你的名字和"队长"两个字连在一起念了出来。' },

@@ -16,6 +16,7 @@ export function clonePlayer(player: Player): Player {
     tags: [...player.tags],
     collegeOffers: [...player.collegeOffers],
     seasonFeedback: [...player.seasonFeedback],
+    storyFlags: player.storyFlags ? { ...player.storyFlags } : undefined,
     titles: player.titles ? [...player.titles] : undefined,
     usRecruit: player.usRecruit ? {
       ...player.usRecruit,

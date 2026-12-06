@@ -389,6 +389,7 @@ export const HIGH_SCHOOL_US_EVENTS: GameEvent[] = [
         text: '收敛训练时间，先把核心课程学分补回来',
         dynamicProb: (p: Player) => clamp(0.75 + (p.discipline - 50) * 0.006, 0.55, 0.95),
         effects: [
+          { type: 'attr', target: 'shooting', value: 1, feedback: '你把等待资格结果的时间全砸在了投篮机上。' },
           { type: 'meta', target: 'discipline', value: 5, feedback: '你把每周三个晚上留给了课本，顾问说你交上来的作业是这批球员里最整齐的一份。' },
           { type: 'meta', target: 'fame', value: 4, feedback: '有人把你的一周时间表发到了网上，评论区说这才是真正想打大学球的样子。' },
         ],
@@ -431,6 +432,7 @@ export const HIGH_SCHOOL_US_EVENTS: GameEvent[] = [
         text: '每一封都认真看完，和家人一起列清单',
         dynamicProb: (p: Player) => clamp(0.80 + (p.metaAttributes.morale - 60) * 0.005, 0.60, 0.95),
         effects: [
+          { type: 'marketValue', target: 'marketValue', value: 5, feedback: '球探开始把你的名字写进观察名单，身价水涨船高。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '你在餐桌上摊开地图，把每所学校的距离、专业和上场时间都列了一遍——你妈说这是她第一次见你这么认真。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '清单越列越短，心里的石头也一块块落了地。' },
         ],

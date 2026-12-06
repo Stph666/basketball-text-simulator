@@ -110,15 +110,30 @@ const RARITY_GATE: Record<EventRarity, number> = {
 /** 单次抽取的尝试上限，防止极端情况下死循环 */
 const MAX_PICK_ATTEMPTS = 60;
 
-/** 计算单个事件的动态权重 */
+/**
+ * 计算单个事件的动态权重。
+ *
+ * 2026-12 修正（用户反馈「生涯后期每个赛季都是同样的事件」）：
+ * 旧实现对没写 `minSeasonInStage` 的事件按 `targetYear = 1` 处理，于是这些事件
+ * 在生涯第 12 年会被乘上 `exp(-11*0.5) ≈ 0.004` —— 明明是"随时可发生"的事件，
+ * 到了后期反而被判了死刑。现在改为三段式：
+ *   - 没声明 `minSeasonInStage`：不按年份加权（该事件全期有效，权重恒为 1）；
+ *   - 早于目标年：维持原来的陡峭惩罚，避免青涩期提前上演老将剧情；
+ *   - 晚于目标年：只做极缓的衰减（0.12），因为一条事件在窗口之后依然合理，
+ *     不该因为球员多打了五年就彻底消失。
+ */
 function eventWeight(ev: GameEvent, yearsInStage: number, triggerCount: number): number {
   const baseWeight = ev.weight ?? 1;
-  const targetYear = ev.minSeasonInStage ?? 1;
-  const yearDiff = Math.abs(yearsInStage - targetYear);
-  // 年份契合度：越接近事件设计的登场年份，权重越高
-  const yearWeight = Math.exp(-yearDiff * 0.5);
-  // 触发疲劳：同一事件每多触发一次，权重显著衰减（1, 1/2.5, 1/3.5, ...）
-  const fatigue = 1 / (1 + triggerCount * 1.5);
+  let yearWeight = 1;
+  if (ev.minSeasonInStage != null) {
+    const yearDiff = yearsInStage - ev.minSeasonInStage;
+    yearWeight = yearDiff < 0
+      ? Math.exp(yearDiff * 0.5)
+      : Math.exp(-yearDiff * 0.12);
+  }
+  // 触发疲劳：同一事件每多触发一次，权重显著衰减（1, 1/3.2, 1/5.4, ...）
+  // 旧系数 1.5 偏弱，连续触发 3 次仍有 1/5.5 的权重，撑不住"别老出同一个"。
+  const fatigue = 1 / (1 + triggerCount * 2.2);
   // 个体抖动：保持同一赛季内的随机性
   const jitter = 0.65 + random() * 0.7;
   return Math.max(0.001, baseWeight * yearWeight * fatigue * jitter);
@@ -182,6 +197,11 @@ function weightedPick(
  * - max 为上限：超出部分按权重优先级裁剪
  *
  * @param silent 为 true 时屏蔽 console.log（批量运行/无头测试床性能保护）
+ * @param applySlotMin 为 false 时忽略 SLOT_QUOTAS 的 min（只受 max 与总量 min 约束）。
+ *   单赛季会被拆成多次 selectEvents 调用（常规赛相位 + 休赛期相位），若每次调用都
+ *   强制满足分类 min，同一分类会被重复强制抽取两轮，实测导致休赛期唯一可重复的
+ *   discipline 事件垄断整个老将期。因此后续相位调用传 false，把 min 的语义还原成
+ *   "整季至少一个"，交给 careerCore 的总量下限兜底。
  */
 export function selectEvents(
   available: GameEvent[],
@@ -189,7 +209,8 @@ export function selectEvents(
   max: number,
   yearsInStage: number = 1,
   silent: boolean = true,
-  triggerCounts: Record<string, number> = {}
+  triggerCounts: Record<string, number> = {},
+  applySlotMin: boolean = true
 ): GameEvent[] {
   if (available.length === 0) return [];
 
@@ -224,8 +245,14 @@ export function selectEvents(
     const quota = SLOT_QUOTAS[cat];
     const slotPool = slots[cat];
     if (slotPool.length === 0) return;
+    // 2026-12 修复（用户反馈「后期每季都是同样的事件」）：
+    // 配额里的 min 是「这个分类每赛季至少有 1 个」的设计意图，但当一个相位里该分类
+    // 只剩 1 个候选时，min=1 就退化成「每赛季强制抽同一个事件」——实测
+    // `nba_late_body_maintenance` 因此在 30 段生涯里被强制触发 165 次（单段生涯连续 7 季）。
+    // 现在改成：候选数不足 min+1 时，不再强制，交给权重竞争或总量下限兜底。
+    const effectiveMin = !applySlotMin ? 0 : (slotPool.length > quota.min ? quota.min : 0);
     // 槽位数量本身也带随机：在 [min, max] 之间取一个整数
-    const want = quota.min + Math.floor(random() * (quota.max - quota.min + 1));
+    const want = effectiveMin + Math.floor(random() * (quota.max - effectiveMin + 1));
     if (want <= 0) return;
     const picked = weightedPick(slotPool, want, yearsInStage, triggerCounts);
     for (const ev of picked) {
@@ -254,7 +281,15 @@ export function selectEvents(
     }
   }
 
-  // 裁剪上限：保底 guaranteed + discipline 槽位，其余按顺序裁掉
+  // 裁剪上限：保底 guaranteed + discipline 槽位，其余按权重竞争剩余名额。
+  //
+  // 2026-12 修复（用户反馈「事件触发很单一，生涯后期每季都是同样的事件」）：
+  // 旧实现是 `droppable.slice(0, remain)` —— 直接按槽位遍历顺序截断，而槽位顺序是
+  // discipline → match → opportunity → daily → career，**career 永远排在最后**。
+  // 于是只要有 2 个非 career 事件被选中（几乎每季都发生），career 槽抽出来的事件
+  // 就会被整体裁掉。实测 career 分类的事件（含全部 9 条跨赛季剧情链事件）在 3000 次
+  // 抽样里只能出 12 次（0.4%），玩家永远看不到"上一季的决定在这一季被翻出来"。
+  // 现在改为对 droppable 再做一次带权重的部分抽取，让各分类公平竞争剩余名额。
   if (selected.length > maxTotal) {
     const keep: GameEvent[] = [];
     const droppable: GameEvent[] = [];
@@ -263,7 +298,12 @@ export function selectEvents(
       else droppable.push(ev);
     }
     const remain = Math.max(0, maxTotal - keep.length);
-    return [...keep, ...droppable.slice(0, remain)];
+    const trimmed = weightedPick(droppable, remain, yearsInStage, triggerCounts);
+    // 保持原顺序输出，方便 UI 与测试稳定
+    const trimmedIds = new Set(trimmed.map(ev => ev.id));
+    const keptDroppable = droppable.filter(ev => trimmedIds.has(ev.id));
+    const resultSet = new Set([...keep, ...keptDroppable]);
+    return selected.filter(ev => resultSet.has(ev));
   }
 
   if (!silent) {

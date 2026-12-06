@@ -20,6 +20,8 @@ const VALID_EFFECT_TYPES = new Set([
   'marketValue', 'culturalScore', 'lifestyleModifier', 'playoff_boost', 'potential', 'honor',
   // Phase A2/B 新增的进程驱动 / 封星 effect 类型（与 types/index.ts 的 EventEffect 联合类型对齐）
   'usRecruit', 'declareDraft', 'eliteInvitation', 'seasonCompetition',
+  // 跨赛季剧情旗标（2026-12-06）：写入 player.storyFlags，供后续赛季的 condition 读取
+  'storyFlag',
 ]);
 // attr 单事件增减上限（绝对值）
 const ATTR_MAX_DELTA = 5;

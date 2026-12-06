@@ -253,6 +253,14 @@ export function applyEventEffect(player: Player, effect: EventEffect): void {
       comp.currentStageIndex = comp.stages.length - 1;
       break;
     }
+    case 'storyFlag': {
+      // 跨赛季剧情旗标（2026-12-06）：value 累加，供后续事件的 condition 读取。
+      // 只写普通对象，随 player 一起 JSON 序列化进存档；playerClone 已同步拷贝该字段。
+      const flags = player.storyFlags ?? (player.storyFlags = {});
+      flags[effect.target] = (flags[effect.target] ?? 0) + numVal;
+      if (flags[effect.target] < 0) flags[effect.target] = 0;
+      break;
+    }
   }
 }
 

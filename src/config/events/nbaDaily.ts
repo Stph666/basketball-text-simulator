@@ -89,6 +89,7 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         return clamp(0.62 + (morale - 78) * 0.010, 0.30, 0.92);
       },
       effects: [
+        { type: 'marketValue', target: 'marketValue', value: 20, feedback: '客场球迷的致敬视频，让你的商业价值又涨了一截。' },
         { type: 'meta', target: 'fame', value: 18, feedback: '你鞠躬那一下被做成了动图。赛后发布会你说"这座城市教会我怎么当职业球员"，第二天这句话上了当地报纸的头版。' },
         { type: 'meta', target: 'morale', value: 7, feedback: '原来有些账，时间真的能抹平。走回大巴时你脚步比来时轻。' },
         { type: 'meta', target: 'marketability', value: 6, feedback: '重情重义的形象被品牌方看在眼里，几个代言的接洽在那周之后多了起来。' },
@@ -155,6 +156,7 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         return clamp(0.82 + (discipline - 78) * 0.008, 0.50, 0.96);
       },
       effects: [
+        { type: 'marketValue', target: 'marketValue', value: 10, feedback: '低调处理的姿态让品牌方觉得你"安全可控"，报价更稳。' },
         { type: 'meta', target: 'discipline', value: 5, feedback: '声明发出四十分钟后，教练在训练馆拍了拍你后背，什么都没说。这比说什么都管用。' },
         { type: 'meta', target: 'morale', value: 3, feedback: '更衣室的气氛回来了，队友开始拿这事跟你开玩笑——能被拿来开玩笑，就是过去了。' },
       ],
@@ -186,6 +188,7 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         return clamp(0.70 + (discipline - 78) * 0.010, 0.35, 0.93);
       },
       effects: [
+        { type: 'attr', target: 'defense', value: 1, feedback: '那次意外之后，你在对抗中学会了控制身体。' },
         { type: 'meta', target: 'discipline', value: 6, feedback: '你坐在检查室门口等到结果出来——只是骨挫伤，两周。你松了口气，然后把这句话当着全队又说了一遍："那一下是我的问题。"' },
         { type: 'meta', target: 'morale', value: 5, feedback: '队友复出第一场，第一个击掌的对象是你。有些信任是摔出来的。' },
         { type: 'meta', target: 'fame', value: 6, feedback: '这事被记者写成"更衣室里真正的担当"，篇幅不大，但每个字都对。' },

@@ -27,6 +27,7 @@ export const HS_RECRUIT_EVENTS: GameEvent[] = [
         text: '高调官宣，在社媒上感谢教练组并大秀训练日常',
         probability: 0.85,
         effects: [
+          { type: 'wealth', target: 'wealth', value: 3, feedback: '第一份奖学金里包含的生活补贴，是你能自己支配的第一笔钱。' },
           { type: 'meta', target: 'fame', value: 12, feedback: '你的官宣视频在招生圈疯传，多所大学的助教私信向你抛出橄榄枝，全美知名度水涨船高！' },
           { type: 'meta', target: 'marketability', value: 3, feedback: '球鞋品牌的地区 scout 也开始留意你这个"有流量"的新人。' },
         ],
@@ -74,6 +75,7 @@ export const HS_RECRUIT_EVENTS: GameEvent[] = [
         text: '办一场小型发布会，高调宣告自己进入蓝血 Radar',
         probability: 0.80,
         effects: [
+          { type: 'wealth', target: 'wealth', value: 6, feedback: '名校的助学金与训练资源一并到位。' },
           { type: 'meta', target: 'fame', value: 18, feedback: '名校的青睐是最好的广告，你的名字登上了全美高中篮球的话题榜！' },
           { type: 'meta', target: 'marketability', value: 5, feedback: '商业价值随名气同步抬升，已经有经纪人在场外徘徊。' },
         ],
@@ -127,6 +129,7 @@ export const HS_RECRUIT_EVENTS: GameEvent[] = [
         text: '暂不承诺，保持开放，继续货比三家',
         probability: 0.95,
         effects: [
+          { type: 'attr', target: 'playmaking', value: 1, feedback: '承诺之后你更专注于带动队友。' },
           { type: 'meta', target: 'discipline', value: 3, feedback: '你冷静地把主动权握在手里，招募官反而更卖力地争抢你。' },
           { type: 'meta', target: 'fame', value: 5, feedback: '"尚未决定"本身就成了最好的炒作素材。' },
         ],
@@ -162,6 +165,7 @@ export const HS_RECRUIT_EVENTS: GameEvent[] = [
         text: '顶住诱惑，坚守此前的承诺',
         probability: 0.90,
         effects: [
+          { type: 'marketValue', target: 'marketValue', value: 10, feedback: '反悔反而让更多学校重新报价，你的市场估值上去了。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '你信守承诺的品格赢得了广泛尊重，那所名校也把你当作更衣室领袖来培养。' },
           { type: 'meta', target: 'fame', value: 6, feedback: '"忠诚"的故事在招生圈传为佳话。' },
         ],

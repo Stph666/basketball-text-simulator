@@ -336,7 +336,7 @@ export type EventCategory = 'discipline' | 'match' | 'opportunity' | 'daily' | '
 export type PlayerTag = 'TAG_ROOKIE' | 'TAG_SUPERSTAR' | 'TAG_VETERAN' | 'TAG_INJURY_PRONE';
 
 export interface EventEffect {
-  type: 'attr' | 'meta' | 'wealth' | 'careerStage' | 'injury' | 'teamChange' | 'marketValue' | 'culturalScore' | 'lifestyleModifier' | 'playoff_boost' | 'potential' | 'honor' | 'usRecruit' | 'declareDraft' | 'eliteInvitation' | 'seasonCompetition';
+  type: 'attr' | 'meta' | 'wealth' | 'careerStage' | 'injury' | 'teamChange' | 'marketValue' | 'culturalScore' | 'lifestyleModifier' | 'playoff_boost' | 'potential' | 'honor' | 'usRecruit' | 'declareDraft' | 'eliteInvitation' | 'seasonCompetition' | 'storyFlag';
   target: string;
   value: number | string;
   probability?: number; // 0-1，概率触发
@@ -547,6 +547,22 @@ interface PlayerCareerState {
   seasonFeedback: string[];
   // 上一年度成长修正标记（transient）：'breakout' 爆发年 / 'wall' 撞墙年 / null 常规；供联动事件 condition 读取
   lastYearModifier?: 'breakout' | 'wall' | null;
+  /**
+   * 跨赛季剧情旗标（2026-12-06 新增）。
+   *
+   * 动机：用户反馈「事件之间几乎没有关联，彼此之间没有任何联系」。
+   * 在它之前，事件 A 的选择最多只能通过 `nextEventId` 在同一赛季内追加一个后续事件；
+   * 一旦赛季结束，一切归零——三年前"把身体押给季后赛"这件事，三年后没有任何地方记得。
+   *
+   * 用法：
+   *  - 事件选项里写 `{ type: 'storyFlag', target: 'late_body_remade', value: 1 }` 打旗标（value 会累加）；
+   *  - 后续事件的 `condition: (p) => !!p.storyFlags?.late_body_remade` 读旗标，
+   *    或 `condition: (p) => (p.storyFlags?.late_ring_chase ?? 0) >= 1` 读计数；
+   *  - `storyFlags` 是纯对象（非 Map），可直接随存档 JSON 序列化，玩家状态会持久化。
+   *
+   * 命名约定：`late_*` = NBA 老将期；`injury_*` = 伤病线；`draft_*` = 选秀线。
+   */
+  storyFlags?: Record<string, number>;
   // 特殊生涯结局：'screw'=高中毕业双线不达标去打螺丝（直接终结）；'obscurity'=主动走体考单招去了野鸡大学、寂寂无名并直接终结；null/undefined=正常
   careerEnding?: 'screw' | 'obscurity' | null;
 }
