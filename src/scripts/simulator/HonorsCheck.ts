@@ -13,6 +13,7 @@ import { applyEventEffect } from '../../utils/careerEffects';
 import { calculateSeasonAwards } from '../../utils/careerHonors';
 import { aggregateByStage } from '../../utils/careerStats';
 import { createTestPlayer } from './testData';
+import { setRandomSeed } from '../../utils/random';
 
 let pass = 0;
 let fail = 0;
@@ -155,11 +156,10 @@ console.log('\n[⑥ H1 结算去重]');
   // 事件侧先授予一阵
   applyEventEffect(p, { type: 'honor', target: 'nbaAllNBAFirst', value: 1 });
   // 结算（mock Math.random 让判定成立）
-  const orig = Math.random;
-  Math.random = () => 0.1;
+  setRandomSeed('honors-deterministic');
   const sr = { season: 3, age: 24, stage: 'nba' as const, teamName: 'Mock', games: 82, ppg: 30, rpg: 5, apg: 10, spg: 1.5, bpg: 1.5, fgPct: 0.5, threePct: 0.4, ftPct: 0.8, ovr: 90, madePlayoffs: true };
   const seasonHonors = calculateSeasonAwards(p, sr);
-  Math.random = orig;
+  setRandomSeed(null);
   p.honors = [...p.honors, ...seasonHonors];
   const first = p.honors.filter(h => h.title.includes('最佳阵容一阵'));
   assert(first.length === 1 && p.careerStats.allNBAFirst === 1, `H1 去重：事件授予一阵后结算不重复（honors ${first.length} 条 + allNBAFirst ${p.careerStats.allNBAFirst}）`);

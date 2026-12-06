@@ -20,9 +20,9 @@ export interface Origin {
   id: string;
   name: string;
   desc: string;
-  abilityBonus: number;   // 初始能力加成
-  wealthBonus: number;     // 财富加成
-  connectionBonus: number; // 人脉加成
+  abilityBonus: number;   // 初始能力加成（1-5，按 ×1.6 换算成六维基础点数）
+  wealthBonus: number;     // 财富加成（1 点 = 2.5 万元启动资金）
+  connectionBonus: number; // 人脉加成（1 点 = 初始名气 +2、选秀口碑 +3、大学/球队接触面更广）
   region: OriginRegion;
 }
 
@@ -87,6 +87,15 @@ export interface BodyBuild {
   name: string;        // 建模名称，如"全能型控卫"
   description: string; // 评价
   effects: Partial<Record<CoreAttribute, number>>; // 对属性的影响
+  /**
+   * 建模对潜力的直接影响（2026-12-04 可玩性改造）：
+   * 身高/臂展/体重综合分（totalScore）换算而来，S 级身形 +10 ~ D 级 -8。
+   * 潜力 = 建模天赋 + 出身加成 + 篮球启蒙（street/academy）+ 少量随机项，
+   * 让"天赋异禀 S 级"的建模评级真正兑现为成长上限。
+   */
+  potentialBonus: number;
+  /** 建模综合分原始值（约 -1.5 ~ +1.5），UI 展示与调试用 */
+  totalScore: number;
 }
 
 // ========== 家庭背景 ==========
@@ -249,6 +258,15 @@ export interface Asset {
   // 新增字段（向后兼容，旧资产补默认值）
   dividend?: number;     // 年现金分红（元/年），真实返现到 wealth
   sellable?: boolean;    // 是否可出售（返还 70% 首付）
+  // ===== 解锁条件（2026-12-04 可玩性改造，反馈 #4「购买没有门槛和阶段感」） =====
+  /** 最早可购买的赛季数（生涯第 N 个赛季起）；缺省 0 = 开局可买 */
+  unlockSeason?: number;
+  /** 最低名气要求；缺省 0 = 无要求。让"先打出身价再买奢侈品"成为自然节奏 */
+  unlockFame?: number;
+  /** 最低生涯总薪资（元）；缺省 0 = 无要求。大件资产必须靠真实合同撑起来 */
+  unlockCareerEarnings?: number;
+  /** 购买后的永久加成说明（UI 展示用，数值由 type/effectValue 驱动） */
+  perkDesc?: string;
 }
 
 // ========== 球队报价（全球自由市场） ==========
@@ -318,7 +336,7 @@ export type EventCategory = 'discipline' | 'match' | 'opportunity' | 'daily' | '
 export type PlayerTag = 'TAG_ROOKIE' | 'TAG_SUPERSTAR' | 'TAG_VETERAN' | 'TAG_INJURY_PRONE';
 
 export interface EventEffect {
-  type: 'attr' | 'meta' | 'wealth' | 'careerStage' | 'injury' | 'teamChange' | 'marketValue' | 'culturalScore' | 'lifestyleModifier' | 'playoff_boost' | 'potential' | 'honor' | 'usRecruit' | 'declareDraft' | 'eliteInvitation' | 'seasonCompetition';
+  type: 'attr' | 'meta' | 'wealth' | 'careerStage' | 'injury' | 'teamChange' | 'marketValue' | 'culturalScore' | 'lifestyleModifier' | 'playoff_boost' | 'potential' | 'honor' | 'usRecruit' | 'declareDraft' | 'eliteInvitation' | 'seasonCompetition' | 'storyFlag';
   target: string;
   value: number | string;
   probability?: number; // 0-1，概率触发
@@ -365,6 +383,12 @@ export interface GameEvent {
   isGuaranteed?: boolean;
   /** 事件级触发条件（基于玩家状态判定事件是否可触发，开销最高，在池化过滤中最后执行） */
   condition?: (player: Player) => boolean;
+  /**
+   * 事件链：本次事件结算后，把指定事件插入本赛季待处理队列的队尾。
+   * 用于「后果事件」「后续发展」等叙事连贯场景（例如：受伤 → 康复训练 → 复出之战）。
+   * 同一赛季内不重复插入；目标事件仍受 maxTriggersPerCareer 约束。
+   */
+  nextEventId?: string;
 }
 
 // ========== 赛季主体赛事（进程驱动） ==========
@@ -464,6 +488,11 @@ interface PlayerAttributesState {
   peakAge: number;
   // 天赋潜力 60-99（隐藏属性，不直接显示数值，仅通过评级展示）
   potential: number;
+  /**
+   * 通过日常训练累计提升的潜力点数（2026-12-04 可玩性改造）。
+   * 上限 POTENTIAL_TRAINING_CAP（12），用于区分"练出来的上限"和"事件突破的上限"。
+   */
+  potentialGrown?: number;
   // 自律度 0-100（影响训练效果与衰退速率）
   discipline: number;
   // 商业价值 0-100（影响代言、合同报价等）
@@ -518,6 +547,22 @@ interface PlayerCareerState {
   seasonFeedback: string[];
   // 上一年度成长修正标记（transient）：'breakout' 爆发年 / 'wall' 撞墙年 / null 常规；供联动事件 condition 读取
   lastYearModifier?: 'breakout' | 'wall' | null;
+  /**
+   * 跨赛季剧情旗标（2026-12-06 新增）。
+   *
+   * 动机：用户反馈「事件之间几乎没有关联，彼此之间没有任何联系」。
+   * 在它之前，事件 A 的选择最多只能通过 `nextEventId` 在同一赛季内追加一个后续事件；
+   * 一旦赛季结束，一切归零——三年前"把身体押给季后赛"这件事，三年后没有任何地方记得。
+   *
+   * 用法：
+   *  - 事件选项里写 `{ type: 'storyFlag', target: 'late_body_remade', value: 1 }` 打旗标（value 会累加）；
+   *  - 后续事件的 `condition: (p) => !!p.storyFlags?.late_body_remade` 读旗标，
+   *    或 `condition: (p) => (p.storyFlags?.late_ring_chase ?? 0) >= 1` 读计数；
+   *  - `storyFlags` 是纯对象（非 Map），可直接随存档 JSON 序列化，玩家状态会持久化。
+   *
+   * 命名约定：`late_*` = NBA 老将期；`injury_*` = 伤病线；`draft_*` = 选秀线。
+   */
+  storyFlags?: Record<string, number>;
   // 特殊生涯结局：'screw'=高中毕业双线不达标去打螺丝（直接终结）；'obscurity'=主动走体考单招去了野鸡大学、寂寂无名并直接终结；null/undefined=正常
   careerEnding?: 'screw' | 'obscurity' | null;
 }
@@ -525,6 +570,12 @@ interface PlayerCareerState {
 /** 财务线：合同与资产 */
 interface PlayerFinances {
   wealth: number;
+  /**
+   * 生涯累计到账薪资（元，税后口径，仅统计合同薪水，不含分红/事件财富）。
+   * 2026-12-04 新增：资产解锁门槛（unlockCareerEarnings）依赖它，
+   * 让"买豪宅"必须靠真实合同撑起来，而不是靠事件随机掉钱。
+   */
+  careerEarnings: number;
   // 合同
   contract: Contract | null;
   hasBirdRights: boolean;

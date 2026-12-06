@@ -24,7 +24,7 @@ export function applyCollegeEnrollment(player: Player, offer: CollegeOffer): Pla
       }
     }
   }
-  p.ovr = calcOVR(p.attributes);
+  p.ovr = calcOVR(p.attributes, p.position);
   if (offer.scholarship) p.wealth += 50000;
   return p;
 }
@@ -48,4 +48,34 @@ export function purchaseAsset(player: Player, assetDef: Asset): Player {
 /** 出售资产返还金额（纯函数）：70% 首付 */
 export function calculateAssetRefund(assetDef: Asset): number {
   return Math.round(assetDef.upfrontCost * 0.7);
+}
+
+// ===== 资产解锁（2026-12-04 可玩性改造，反馈 #4「购买没有门槛和阶段感」） =====
+export interface AssetLockState {
+  unlocked: boolean;
+  /** 未解锁时展示给玩家的原因；已解锁为 null */
+  reason: string | null;
+}
+
+/**
+ * 判断一件资产当前是否可购买。
+ * 三个维度共同构成"阶段感"：赛季进度（unlockSeason）、社会声望（unlockFame）、
+ * 真实合同收入（unlockCareerEarnings）—— 后者保证玩家不能靠事件掉钱跳过职业成长曲线。
+ */
+export function getAssetLockState(player: Player, asset: Asset): AssetLockState {
+  const minSeason = asset.unlockSeason ?? 0;
+  const minFame = asset.unlockFame ?? 0;
+  const minEarnings = asset.unlockCareerEarnings ?? 0;
+  const season = player.currentSeason ?? 0;
+  const fame = player.metaAttributes?.fame ?? 0;
+  const earnings = player.careerEarnings ?? 0;
+
+  const missing: string[] = [];
+  if (season < minSeason) missing.push(`生涯第 ${minSeason + 1} 季`);
+  if (fame < minFame) missing.push(`名气 ≥ ${minFame}`);
+  if (earnings < minEarnings) missing.push(`生涯薪资 ≥ ${Math.round(minEarnings / 10000)}万`);
+
+  return missing.length === 0
+    ? { unlocked: true, reason: null }
+    : { unlocked: false, reason: missing.join(' · ') };
 }

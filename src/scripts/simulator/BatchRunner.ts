@@ -87,7 +87,7 @@ function autoAcceptCollege(p: Player): Player {
       np.attributes[attr as CoreAttribute] = clamp(np.attributes[attr as CoreAttribute] + bonus, 1, 99);
     }
   }
-  np.ovr = calcOVR(np.attributes);
+  np.ovr = calcOVR(np.attributes, np.position);
   if (offer.scholarship) np.wealth += 50000;
   return np;
 }
@@ -103,7 +103,7 @@ function autoJoinYouthTeam(p: Player): Player {
   np.attributes.defense = clamp(np.attributes.defense + 2, 1, 99);
   np.attributes.finishing = clamp(np.attributes.finishing + 1, 1, 99);
   np.wealth += 30000;
-  np.ovr = calcOVR(np.attributes);
+  np.ovr = calcOVR(np.attributes, np.position);
   return np;
 }
 
@@ -115,7 +115,7 @@ function autoResolveDraft(p: Player, config: GameConfig): Player {
     np.draftPosition = null;
     np.isFreeAgent = true;
     np.teamName = '';
-    np.ovr = calcOVR(np.attributes);
+    np.ovr = calcOVR(np.attributes, np.position);
     return np;
   }
   const draft = calculateDraftPosition(np);
@@ -137,7 +137,7 @@ function autoResolveDraft(p: Player, config: GameConfig): Player {
   };
   np.wealth += np.contract.salaryPerYear;
   np.hasBirdRights = false;
-  np.ovr = calcOVR(np.attributes);
+  np.ovr = calcOVR(np.attributes, np.position);
   if (draft.position <= 5) np.metaAttributes.fame = clamp(np.metaAttributes.fame + 25, 0, 100);
   else if (draft.position <= 14) np.metaAttributes.fame = clamp(np.metaAttributes.fame + 15, 0, 100);
   else if (draft.position <= 30) np.metaAttributes.fame = clamp(np.metaAttributes.fame + 8, 0, 100);
@@ -161,7 +161,7 @@ function autoAcceptOffer(p: Player): Player {
   np.teamOffers = [];
   np.wealth += offer.salary;
   np.hasBirdRights = false;
-  np.ovr = calcOVR(np.attributes);
+  np.ovr = calcOVR(np.attributes, np.position);
   return np;
 }
 

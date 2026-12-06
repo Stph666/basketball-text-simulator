@@ -4,7 +4,7 @@
 import type {
   Player, EventEffect, CoreAttribute, MetaAttribute, CareerStage, EliteEvent,
 } from '../types';
-import { clamp } from './random';
+import { clamp, random, shuffle } from './random';
 import { getEventAttrCapFactor } from './progression';
 import { HONOR_TITLES } from '../config/honors';
 import type { HonorTitleKey } from '../config/honors';
@@ -61,7 +61,7 @@ function LEAGUE_BY_KEY_PREFIX(target: string): string | undefined {
 
 export function applyEventEffect(player: Player, effect: EventEffect): void {
   const prob = effect.probability ?? 1.0;
-  if (Math.random() > prob) return;
+  if (random() > prob) return;
 
   const numVal = typeof effect.value === 'number' ? effect.value : 0;
 
@@ -253,6 +253,14 @@ export function applyEventEffect(player: Player, effect: EventEffect): void {
       comp.currentStageIndex = comp.stages.length - 1;
       break;
     }
+    case 'storyFlag': {
+      // 跨赛季剧情旗标（2026-12-06）：value 累加，供后续事件的 condition 读取。
+      // 只写普通对象，随 player 一起 JSON 序列化进存档；playerClone 已同步拷贝该字段。
+      const flags = player.storyFlags ?? (player.storyFlags = {});
+      flags[effect.target] = (flags[effect.target] ?? 0) + numVal;
+      if (flags[effect.target] < 0) flags[effect.target] = 0;
+      break;
+    }
   }
 }
 
@@ -332,10 +340,10 @@ export function handleSpecialEventSideEffects(player: Player, eventId: string, i
       // 苦练：根据 purity 决定随机挑选 1~2 项核心属性提升 1~3 点
       const purity = player.metaAttributes?.purity ?? 50;
       const pickCount = purity >= 70 ? 2 : 1;
-      const shuffled = [...coreAttrs].sort(() => Math.random() - 0.5);
+      const shuffled = shuffle(coreAttrs);
       const picked = shuffled.slice(0, pickCount);
       for (const attr of picked) {
-        const boost = 1 + Math.floor(Math.random() * 3); // 1~3
+        const boost = 1 + Math.floor(random() * 3); // 1~3
         // 事件 attr 软上限：每点 boost 单独乘衰减系数（顺序应用，OVR 逐点现算）
         const applied = Math.round(boost * getEventAttrCapFactor(player));
         if (applied !== 0) {
@@ -344,7 +352,7 @@ export function handleSpecialEventSideEffects(player: Player, eventId: string, i
       }
     } else if (choiceIndex === 1) {
       // 放纵：随机挑选 1 项属性扣除 1 点
-      const randomAttr = coreAttrs[Math.floor(Math.random() * coreAttrs.length)];
+      const randomAttr = coreAttrs[Math.floor(random() * coreAttrs.length)];
       player.attributes[randomAttr] = clamp(player.attributes[randomAttr] - 1, 1, 99);
     }
   }

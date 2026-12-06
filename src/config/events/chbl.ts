@@ -33,14 +33,14 @@ export const CHBL_EVENTS: GameEvent[] = [
         probability: 0.6,
         dynamicProb: (p: Player) => Math.min(0.92, Math.max(0.35, 0.5 + (p.ovr - 56) * 0.02)),
         effects: [
-          { type: 'seasonCompetition', target: 'chbl', value: 'champion' },
+          { type: 'seasonCompetition', target: 'chbl', value: 'champion', feedback: '你率队问鼎耐高全国总决赛，捧起了那座传说中的奖杯。' },
           { type: 'honor', target: 'chblChampion', value: 1, feedback: '你率队问鼎耐高全国总决赛，捧起冠军奖杯，全国之巅写下了你的名字！' },
           { type: 'meta', target: 'fame', value: 28, feedback: '耐高总决赛全国直播，你的名字刷爆了各大高校球探与媒体的头条！' },
           { type: 'attr', target: 'shooting', value: 2, feedback: '大场面的投射历练让你的手感愈发稳定。' },
           { type: 'marketValue', target: 'marketValue', value: 25, feedback: '全国冠军的头衔让各大高校与俱乐部重新评估你的身价。' },
         ],
         failureEffects: [
-          { type: 'seasonCompetition', target: 'chbl', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'chbl', value: 'finalist', feedback: '决赛之夜遗憾落败，但全国舞台已经记住了你。' },
           { type: 'meta', target: 'fame', value: 8, feedback: '决赛憾负，但全国直播的舞台已让你的名字被更多名校球探记住。' },
           { type: 'meta', target: 'morale', value: -2, feedback: '与冠军擦肩而过的遗憾让你有些失落。' },
         ],
@@ -50,12 +50,12 @@ export const CHBL_EVENTS: GameEvent[] = [
         probability: 0.82,
         dynamicProb: (p: Player) => Math.min(0.95, Math.max(0.4, 0.82 + (p.ovr - 56) * 0.01)),
         effects: [
-          { type: 'seasonCompetition', target: 'chbl', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'chbl', value: 'finalist', feedback: '决赛之夜遗憾落败，但全国舞台已经记住了你。' },
           { type: 'meta', target: 'fame', value: 12, feedback: '你打出统治级个人数据，虽球队无缘冠军，个人名号却响彻耐高赛场。' },
           { type: 'attr', target: 'finishing', value: 2, feedback: '顶级对抗下的终结能力肉眼可见地提升。' },
         ],
         failureEffects: [
-          { type: 'seasonCompetition', target: 'chbl', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'chbl', value: 'finalist', feedback: '决赛之夜遗憾落败，但全国舞台已经记住了你。' },
           { type: 'meta', target: 'morale', value: -1, feedback: '球队止步，你的个人光芒稍被失利掩盖。' },
         ],
       },

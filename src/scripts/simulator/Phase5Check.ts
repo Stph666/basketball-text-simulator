@@ -6,6 +6,7 @@ import { filterEvents } from '../../utils/events';
 import { resolveEventCore } from '../../utils/careerCore';
 import { EVENT_LIBRARY } from '../../config/events';
 import type { Player } from '../../types';
+import { setRandomSeed } from '../../utils/random';
 
 let pass = 0;
 let fail = 0;
@@ -86,10 +87,9 @@ function buildUsaHs(overrides: {
 {
   const p = buildUsaHs({ starRating: 5, rank247: 10 });
   const ev = EVENT_LIBRARY.find(e => e.id === 'hs_us_jordan_classic')!;
-  const orig = Math.random;
-  Math.random = () => 0.001; // 强制走成功分支
+  setRandomSeed('phase5-force-success'); // 强制走成功分支
   const res = resolveEventCore(p, ev, [ev], 0, 0, {});
-  Math.random = orig;
+  setRandomSeed(null);
   assert(
     res.player.usRecruit!.eliteInvitations.includes('jordanClassic'),
     '乔丹经典赛成功 → eliteInvitations 写入 jordanClassic',
@@ -98,10 +98,9 @@ function buildUsaHs(overrides: {
 {
   const p = buildUsaHs({ starRating: 5, rank247: 40 });
   const ev = EVENT_LIBRARY.find(e => e.id === 'hs_us_mcdonalds')!;
-  const orig = Math.random;
-  Math.random = () => 0.001;
+  setRandomSeed('phase5-force-success-2');
   const res = resolveEventCore(p, ev, [ev], 0, 0, {});
-  Math.random = orig;
+  setRandomSeed(null);
   assert(
     res.player.usRecruit!.eliteInvitations.includes('mcdonalds'),
     '麦当劳成功 → eliteInvitations 写入 mcdonalds',

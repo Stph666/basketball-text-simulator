@@ -190,6 +190,7 @@ export const COLLEGE_CN_EVENTS: GameEvent[] = [
           return clamp(0.55 + (score - 60) * 0.012, 0.15, 0.92);
         },
         effects: [
+          { type: 'attr', target: 'playmaking', value: 1, feedback: '旅途中的比赛让你对不同体系的理解更深。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '高铁上改注释，大巴上改图表，酒店熄灯后又爬起来改了两小时。周五下午四点五十一分，你按下了发送键。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '当晚的比赛你打得格外放松——交完初稿的人，脚步都是轻的。' },
         ],
@@ -399,6 +400,7 @@ export const COLLEGE_CN_EVENTS: GameEvent[] = [
           return clamp(0.55 + (score - 60) * 0.012, 0.15, 0.92);
         },
         effects: [
+          { type: 'wealth', target: 'wealth', value: 2, feedback: '奖学金最终保住了，你松了口气。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '三十四场出场记录、训练签到表、文化课成绩单，你按顺序码在桌上，从头到尾没让评审老师翻一次页。红字当天下午撤了。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '走出会议室，阳光正好。你头一次知道，清白这种东西，是自己攒出来的。' },
         ],

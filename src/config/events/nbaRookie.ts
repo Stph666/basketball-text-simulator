@@ -5,6 +5,8 @@ import { clamp } from '../../utils/random';
 export const NBA_ROOKIE_EVENTS: GameEvent[] = [
 {
     id: 'nba_rookie_wall',
+    // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+    nextEventId: 'nba_rookie_benched_clutch',
     name: '新秀墙',
     description: '赛季进行到一半，你遭遇了传说中的"新秀墙"，体能下降，投篮失准，对手也开始研究你的打法。',
     category: 'daily',
@@ -236,6 +238,8 @@ export const NBA_ROOKIE_EVENTS: GameEvent[] = [
 // {主题三要素：球员发展总监 / 把下放当惩罚消沉 vs 当舞台拼命打 / 新秀赛季挤不进轮换时}
 {
     id: 'nba_rookie_g_league_assign',
+    // 事件链：本事件结算后，同赛季追加后续事件，让一次性剧情变成两段式。
+    nextEventId: 'nba_rookie_first_start',
     name: '一张单程机票',
     description: '球员发展总监把一张明天早上的单程机票放在你的衣柜前，说下放附属队不是降级，"去那儿打三十分钟真球，比在这儿看十场强"。你的行李箱里还塞着选秀夜那天没来得及取出来的西装。',
     category: 'opportunity',

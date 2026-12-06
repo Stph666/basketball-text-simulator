@@ -11,6 +11,7 @@ import { runSeasonPipeline, resolveEventCore } from '../../utils/careerCore';
 import { EVENT_LIBRARY } from '../../config/events';
 import { createTestPlayer } from './testData';
 import { createUsRecruit } from '../../utils/usRecruit';
+import { setRandomSeed } from '../../utils/random';
 
 function buildUsaPlayer(): Player {
   const p = createTestPlayer();
@@ -38,8 +39,9 @@ usa.usRecruit!.receivedOffers = [
 ];
 
 // 强制事件判定为成功，保证确定性回归
-const origRandom = Math.random;
-Math.random = () => 0;
+// 2026-12-04：事件判定已切到种子 PRNG（utils/random 的 random()），
+// 覆盖 Math.random 不再生效，改用固定种子。
+setRandomSeed('phase3-deterministic');
 
 const verbalEvent = EVENT_LIBRARY.find(e => e.id === 'hs_recruit_verbal_commit')!;
 usa = resolveEventCore(usa, verbalEvent, [], 0, 0, {}, false).player;
@@ -56,7 +58,7 @@ const decommitOk =
   usa.usRecruit!.receivedOffers.every(o => o.status === 'pending');
 console.log(`[反悔]     verbalCommitment=${usa.usRecruit!.verbalCommitment} | 各 Offer 状态=${JSON.stringify(usa.usRecruit!.receivedOffers.map(o => o.status))}`);
 
-Math.random = origRandom;
+setRandomSeed(null);
 
 // 2) 管线：跑 3 季，验证滚动 Offer 累积 + 中国路线无污染
 let usa2 = buildUsaPlayer();

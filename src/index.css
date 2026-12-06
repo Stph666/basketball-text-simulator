@@ -275,6 +275,152 @@ body.modal-open {
   z-index: 1;
 }
 
+/* ========== 首页 v2（2026-12-05）：把建号方式与本次更新摆到首屏 ========== */
+.menu-v2 {
+  justify-content: flex-start;
+  padding: 56px 24px 44px;
+  gap: 24px;
+  overflow-y: auto;
+}
+.menu-v2 .menu-hero { gap: 8px; }
+.menu-v2 .menu-emoji { font-size: 46px; margin-bottom: 0; }
+.menu-v2 .menu-title { font-size: clamp(32px, 7.2vw, 44px); letter-spacing: -1.2px; }
+.menu-subtitle {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  letter-spacing: 0.2px;
+}
+
+/* 两张建号方式卡片 */
+.menu-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 420px;
+  max-width: calc(100vw - 40px);
+  position: relative;
+  z-index: 1;
+}
+.menu-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
+}
+.menu-mode-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--accent);
+}
+.menu-mode-card:active { transform: scale(0.98); }
+.menu-mode-new {
+  border-color: rgba(255, 107, 53, 0.45);
+  background:
+    linear-gradient(160deg, rgba(255, 107, 53, 0.10), rgba(255, 107, 53, 0.02)),
+    var(--bg-card);
+}
+.menu-mode-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 2px;
+}
+.menu-mode-icon { font-size: 24px; line-height: 1; }
+.menu-mode-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  background: rgba(0, 0, 0, 0.05);
+}
+.menu-mode-badge-new {
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 2px 8px rgba(255, 107, 53, 0.4);
+}
+.menu-mode-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  text-align: left;
+  width: 100%;
+}
+.menu-mode-desc {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: left;
+  width: 100%;
+}
+
+.menu-continue { width: 420px; max-width: calc(100vw - 40px); }
+.menu-v2 .menu-buttons { width: 420px; max-width: calc(100vw - 40px); }
+.btn-menu-ghost {
+  width: 100%;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+}
+.btn-menu-ghost:hover { background: rgba(0, 0, 0, 0.04); color: var(--text-primary); }
+
+/* 本次更新 */
+.menu-whatsnew {
+  width: 420px;
+  max-width: calc(100vw - 40px);
+  padding: 14px 16px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: var(--shadow);
+  position: relative;
+  z-index: 1;
+}
+.menu-whatsnew-head {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  text-align: center;
+}
+.menu-whatsnew-list { display: flex; flex-direction: column; gap: 9px; text-align: left; }
+.menu-whatsnew-item { display: flex; gap: 10px; align-items: flex-start; text-align: left; }
+.menu-whatsnew-icon { font-size: 15px; line-height: 1.4; flex-shrink: 0; }
+.menu-whatsnew-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+  text-align: left;
+}
+.menu-whatsnew-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin-top: 1px;
+}
+
+@media (max-width: 420px) {
+  .menu-modes { grid-template-columns: 1fr; }
+}
+
 /* ========== 角色创建 ========== */
 .creation-container {
   max-width: 600px;
@@ -1048,25 +1194,151 @@ body.modal-open {
 
 /* ============================================
    CareerHub 浅色两栏重做（参考足一把风格）
+   2026-12：改为「固定单页」——整页钉死在视口内，
+   浏览器不再出现纵向滚动条；滚动只发生在左右两列内部。
    ============================================ */
 .career-hub-screen {
   background: var(--bg-primary);
-  min-height: 100vh;
-  padding: 24px 20px 40px;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 16px 20px 16px;
 }
 .career-hub-grid {
   display: grid;
   grid-template-columns: 320px 1fr;
-  gap: 20px;
+  gap: 18px;
+  width: 100%;
   max-width: 1200px;
   margin: 0 auto;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 @media (max-width: 920px) {
   .career-hub-grid { grid-template-columns: 1fr; }
 }
 
-.career-sidebar { display: flex; flex-direction: column; gap: 14px; }
-.career-main    { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.career-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+}
+.career-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+}
+/* 列内滚动条：浅色主题下用低调的深灰，避免默认白色不可见 */
+.career-sidebar::-webkit-scrollbar,
+.career-main::-webkit-scrollbar { width: 6px; }
+.career-sidebar::-webkit-scrollbar-thumb,
+.career-main::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.14);
+  border-radius: 3px;
+}
+.career-sidebar::-webkit-scrollbar-thumb:hover,
+.career-main::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.24); }
+.career-sidebar::-webkit-scrollbar-track,
+.career-main::-webkit-scrollbar-track { background: transparent; }
+
+/* 窄屏/矮屏回退：允许整页纵向滚动，避免内容被裁切 */
+@media (max-width: 920px), (max-height: 620px) {
+  .career-hub-screen {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .career-hub-grid { overflow: visible; }
+  .career-sidebar,
+  .career-main { overflow: visible; padding-right: 0; }
+}
+
+/* === 侧栏压缩：让 6 张卡片在 100dvh 内尽量一屏放下（滚动只作为兜底） ===
+   注意：卡片必须 flex-shrink: 0。侧栏是 flex 列容器且 overflow-y:auto，
+   .stat-quick 自身带 overflow:hidden（自动最小尺寸失效），不锁死收缩会把它压成 2px 高。 */
+.career-sidebar > .card,
+.career-sidebar > button.card { padding: 8px 12px; flex-shrink: 0; }
+.career-sidebar .card-title { margin-bottom: 8px; font-size: 11px; }
+.career-sidebar .player-card-v2 { padding: 8px 12px; }
+.career-sidebar .pc-top { gap: 12px; margin-bottom: 8px; }
+.career-sidebar .pc-avatar { width: 52px; height: 52px; font-size: 26px; }
+.career-sidebar .ovr-badge-v2 { width: 60px; height: 46px; }
+.career-sidebar .ovr-num { font-size: 20px; }
+.career-sidebar .pc-name { font-size: 16px; margin-bottom: 3px; }
+.career-sidebar .pc-meta { font-size: 12px; margin-bottom: 6px; }
+.career-sidebar .pc-chips { gap: 5px; }
+.career-sidebar .chip { padding: 3px 9px; font-size: 11px; }
+.career-sidebar .pc-contract { margin-top: 8px; font-size: 11px; }
+.career-sidebar .stat-quick { padding: 0; flex-shrink: 0; }
+.career-sidebar .stat-cell { padding: 8px 6px; }
+.career-sidebar .stat-cell-val { font-size: 17px; }
+.career-sidebar .stat-cell-label { font-size: 10px; margin-top: 3px; }
+.career-sidebar .meta-bar-row { margin-bottom: 3px; }
+.career-sidebar .meta-bar-wealth { margin-top: 8px; padding-top: 8px; }
+.career-sidebar .asset-entry-btn { margin-top: 6px; padding: 5px 10px; font-size: 12px; }
+.career-sidebar .attr-row { margin-bottom: 3px; }
+.career-sidebar .attr-label,
+.career-sidebar .attr-value { font-size: 11px; }
+.career-sidebar .attr-track { height: 5px; }
+.career-sidebar .trophy-empty { padding: 4px 0; }
+.career-sidebar .trophy-emoji { font-size: 24px; margin-bottom: 2px; }
+.career-sidebar .restart-card { padding: 8px 12px; gap: 10px; }
+.career-sidebar .restart-emoji { font-size: 20px; }
+.career-sidebar .restart-title { font-size: 13px; }
+.career-sidebar .restart-desc { font-size: 11px; }
+
+/* 矮屏（常见笔记本 1280×800、1366×768）再压一档，尽量免去侧栏内部滚动；
+   实在放不下时由 .career-sidebar 的 overflow-y:auto 兜底。 */
+@media (min-width: 921px) and (max-height: 860px) {
+  .career-hub-screen { padding: 10px 20px 10px; }
+  .career-hub-grid { gap: 12px; }
+  .career-sidebar { gap: 4px; }
+  .career-sidebar > .card,
+  .career-sidebar > button.card { padding: 6px 10px; }
+  .career-sidebar .card-title { margin-bottom: 3px; font-size: 10px; }
+  .career-sidebar .pc-top { gap: 10px; margin-bottom: 6px; }
+  .career-sidebar .pc-avatar { width: 44px; height: 44px; font-size: 22px; }
+  .career-sidebar .ovr-badge-v2 { width: 52px; height: 40px; }
+  .career-sidebar .ovr-num { font-size: 17px; }
+  .career-sidebar .pc-name { font-size: 15px; }
+  .career-sidebar .pc-meta { margin-bottom: 4px; }
+  .career-sidebar .pc-contract { margin-top: 5px; }
+  .career-sidebar .pc-chips { gap: 4px; }
+  .career-sidebar .chip { padding: 2px 8px; font-size: 10px; }
+  .career-sidebar .stat-cell { padding: 6px 4px; }
+  .career-sidebar .stat-cell-val { font-size: 15px; }
+  .career-sidebar .meta-bar-row { margin-bottom: 1px; }
+  .career-sidebar .meta-bar-wealth { margin-top: 5px; padding-top: 5px; }
+  .career-sidebar .asset-entry-btn { margin-top: 4px; padding: 4px 8px; }
+  .career-sidebar .attr-row { margin-bottom: 1px; }
+  .career-sidebar .trophy-empty { padding: 0; }
+  .career-sidebar .trophy-emoji { font-size: 18px; margin-bottom: 0; }
+  .career-sidebar .restart-card { padding: 6px 10px; gap: 8px; }
+  .career-sidebar .restart-desc { display: none; }
+}
+
+/* 极矮屏（768 高的笔记本）最后一档压缩，目标是把 6 张卡完全塞进一屏 */
+@media (min-width: 921px) and (max-height: 800px) {
+  .career-sidebar { gap: 2px; }
+  .career-sidebar .meta-bar-row { margin-bottom: 0; }
+  .career-sidebar .attr-row { margin-bottom: 0; }
+  .career-sidebar .meta-bar-track { height: 6px; }
+  .career-sidebar .meta-bar-label,
+  .career-sidebar .meta-bar-value { font-size: 11px; }
+  .career-sidebar .meta-bar-wealth-val { font-size: 15px; }
+  .career-sidebar .trophy-card .card-title { margin-bottom: 0; }
+}
 
 /* === chip 统一 === */
 .chip {
@@ -1352,7 +1624,7 @@ body.modal-open {
   transition: width 0.5s ease;
 }
 
-/* === 事件区 === */
+/* === 事件区（2026-12 改造：常驻区域已移除，改为居中模态弹窗；以下旧类保留兼容） === */
 .event-area { padding: 24px !important; }
 .event-placeholder {
   text-align: center;
@@ -1360,6 +1632,216 @@ body.modal-open {
   color: var(--text-muted);
   font-size: 14px;
 }
+
+/* === 事件模态弹窗（参考 PP：模拟赛季时弹出，不再占版面） === */
+.event-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.35);
+  /* 只写标准属性：同时写 -webkit- 重复声明会被 CSS 压缩器合并成只剩 -webkit- 版本，
+     而 Chrome 计算样式里 -webkit-backdrop-filter 不被识别，模糊会失效。 */
+  backdrop-filter: blur(6px);
+  animation: eventOverlayIn 0.18s ease-out;
+}
+.event-modal {
+  width: 100%;
+  max-width: 620px;
+  max-height: 80vh;
+  overflow-y: auto;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+  padding: 4px;
+  animation: eventModalIn 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  overscroll-behavior: contain;
+}
+@keyframes eventOverlayIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes eventModalIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.event-modal::-webkit-scrollbar { width: 6px; }
+.event-modal::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+  border-radius: 3px;
+}
+.event-modal::-webkit-scrollbar-track { background: transparent; }
+
+@media (max-width: 920px) {
+  .event-modal-overlay { padding: 14px; align-items: flex-end; }
+  .event-modal { max-height: 88vh; }
+}
+
+/* === 事件卡（EventCard 组件内部结构，浅色主题） === */
+.ev-card { padding: 22px 24px; }
+.ev-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.ev-head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ev-emoji { font-size: 22px; line-height: 1; }
+.ev-head-text { min-width: 0; }
+.ev-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+.ev-title-lg { font-size: 19px; margin-bottom: 8px; }
+.ev-sub { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.ev-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+.ev-head > .ev-badge { margin-left: auto; }
+.ev-effects { margin-bottom: 16px; }
+.ev-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-chip {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid transparent;
+  line-height: 1.5;
+}
+.ev-empty-text { font-size: 13px; color: var(--text-muted); }
+.ev-feedbacks { display: flex; flex-direction: column; gap: 5px; margin-bottom: 16px; }
+.ev-feedback {
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  background: rgba(139, 92, 246, 0.07);
+  border: 1px solid rgba(139, 92, 246, 0.16);
+  color: #6b46c1;
+}
+.ev-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  margin-bottom: 16px;
+}
+.ev-choices { display: flex; flex-direction: column; gap: 8px; }
+.ev-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  background: #f7f7f9;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+.ev-choice:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: rgba(255, 107, 53, 0.06);
+  transform: translateY(-1px);
+}
+.ev-choice:active:not(:disabled) { transform: translateY(0); }
+.ev-choice--selected {
+  border-color: var(--accent);
+  background: rgba(255, 107, 53, 0.1);
+}
+.ev-choice--locked,
+.ev-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #fafafb;
+}
+.ev-choice-text { flex: 1; min-width: 0; }
+.ev-choice-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ev-req { font-size: 11px; font-weight: 600; color: var(--danger); }
+.ev-prob {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ev-arrow { color: var(--text-muted); font-size: 12px; }
+.ev-next-btn {
+  display: block;
+  width: 100%;
+  padding: 11px 0;
+  background: rgba(255, 107, 53, 0.1);
+  border: 1px solid rgba(255, 107, 53, 0.28);
+  border-radius: 10px;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.ev-next-btn:hover {
+  background: rgba(255, 107, 53, 0.18);
+  border-color: rgba(255, 107, 53, 0.4);
+}
+.ev-done-hint {
+  text-align: center;
+  padding: 10px;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* === 生涯流程卡遮罩（选秀/报价/转会等 big-modal 在固定单页里改为浮层） === */
+.career-flow-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  animation: eventOverlayIn 0.2s ease-out;
+}
+.career-flow-stack {
+  width: 100%;
+  max-width: 720px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.career-flow-stack .big-modal { max-height: none; }
 
 /* === 新闻简报（滚动播报样式 2026-08-25 改造） === */
 .news-ticker {
@@ -1717,6 +2199,25 @@ body.modal-open {
 .ar-item.locked { opacity: 0.5; }
 .ar-item-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ar-item-name { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; }
+.ar-item-perk {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #34c759;
+  background: rgba(52, 199, 89, 0.12);
+  vertical-align: middle;
+}
+/* 2026-12-04 可玩性改造：资产解锁门槛提示（反馈 #4 阶段感） */
+.ar-item-lock {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ff9f0a;
+  line-height: 1.4;
+}
 .ar-item-desc { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; line-height: 1.5; }
 .ar-item-costs { font-size: 11px; color: var(--text-muted); }
 .ar-item-costs b { color: var(--text-secondary); font-weight: 700; }

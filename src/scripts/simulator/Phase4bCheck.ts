@@ -10,6 +10,7 @@ import { EVENT_LIBRARY } from '../../config/events';
 import { createUsRecruit, updateHsRating } from '../../utils/usRecruit';
 import { createTestPlayer } from './testData';
 import { resolveEventCore } from '../../utils/careerCore';
+import { setRandomSeed } from '../../utils/random';
 
 let pass = 0;
 let fail = 0;
@@ -32,10 +33,11 @@ function makeUsHsPlayer(ovr: number, season = 2, unlocked: 2 | 3 | 4 | 5 = 2): P
 function forceSuccess(p: Player, evId: string) {
   const ev = EVENT_LIBRARY.find(e => e.id === evId)!;
   assert(!!ev, `事件 ${evId} 存在于事件库`);
-  const orig = Math.random;
-  Math.random = () => 0;
+  // 2026-12-04：事件判定/结算已切到种子 PRNG（utils/random 的 random()），
+  // 不再走 Math.random，这里改用 setRandomSeed 固定随机流，等价于"强制首选项 + 必成功"。
+  setRandomSeed('phase4b-force-success');
   const res = resolveEventCore(p, ev, [ev], 0, 0, {});
-  Math.random = orig;
+  setRandomSeed(null);
   return res;
 }
 

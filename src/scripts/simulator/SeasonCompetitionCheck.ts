@@ -24,7 +24,7 @@ function assert(cond: boolean, msg: string) {
   else { fail++; console.log('  ❌ 失败:', msg); }
 }
 
-// 构造一名「高能力美高球员」：advanceSeasonCore 末尾会用 calcOVR(attributes) 重算 ovr，
+// 构造一名「高能力美高球员」：advanceSeasonCore 末尾会用 calcOVR(attributes, position.id) 重算 ovr，
 // 因此必须顶高 attributes（而非仅改 ovr 表面值），否则 ovr 会被覆盖回 ~44，
 // 导致封星事件的 minOvr:56 / condition:ovr>=56 双双不通过而被 filterEvents 剔除。
 function makeUsHs(season = 2): Player {
@@ -33,7 +33,7 @@ function makeUsHs(season = 2): Player {
   p.careerStage = 'highSchool';
   p.currentSeason = season;
   for (const attr of CORE_ATTRIBUTES) p.attributes[attr] = 64;
-  p.ovr = calcOVR(p.attributes);
+  p.ovr = calcOVR(p.attributes, p.position);
   p.usRecruit = { ...createUsRecruit(), unlockedStar: 2 };
   return p;
 }

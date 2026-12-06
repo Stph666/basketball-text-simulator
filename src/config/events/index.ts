@@ -14,6 +14,8 @@ import { NBA_EVENTS } from './nba';
 import { NBA_DAILY_EVENTS } from './nbaDaily';
 import { NBA_ROOKIE_EVENTS } from './nbaRookie';
 import { NBA_PLAYOFF_EVENTS } from './nbaPlayoff';
+import { NBA_LATE_EVENTS } from './nbaLate';
+import { LATE_CHAIN_EVENTS } from './lateChains';
 import { CROSS_STAGE_EVENTS } from './crossStage';
 
 export const EVENT_LIBRARY: GameEvent[] = [
@@ -30,5 +32,7 @@ export const EVENT_LIBRARY: GameEvent[] = [
   ...NBA_DAILY_EVENTS,
   ...NBA_ROOKIE_EVENTS,
   ...NBA_PLAYOFF_EVENTS,
+  ...NBA_LATE_EVENTS,
+  ...LATE_CHAIN_EVENTS,
   ...CROSS_STAGE_EVENTS,
 ];

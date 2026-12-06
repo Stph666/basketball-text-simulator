@@ -89,6 +89,7 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         return clamp(0.62 + (morale - 78) * 0.010, 0.30, 0.92);
       },
       effects: [
+        { type: 'marketValue', target: 'marketValue', value: 20, feedback: '客场球迷的致敬视频，让你的商业价值又涨了一截。' },
         { type: 'meta', target: 'fame', value: 18, feedback: '你鞠躬那一下被做成了动图。赛后发布会你说"这座城市教会我怎么当职业球员"，第二天这句话上了当地报纸的头版。' },
         { type: 'meta', target: 'morale', value: 7, feedback: '原来有些账，时间真的能抹平。走回大巴时你脚步比来时轻。' },
         { type: 'meta', target: 'marketability', value: 6, feedback: '重情重义的形象被品牌方看在眼里，几个代言的接洽在那周之后多了起来。' },
@@ -155,6 +156,7 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         return clamp(0.82 + (discipline - 78) * 0.008, 0.50, 0.96);
       },
       effects: [
+        { type: 'marketValue', target: 'marketValue', value: 10, feedback: '低调处理的姿态让品牌方觉得你"安全可控"，报价更稳。' },
         { type: 'meta', target: 'discipline', value: 5, feedback: '声明发出四十分钟后，教练在训练馆拍了拍你后背，什么都没说。这比说什么都管用。' },
         { type: 'meta', target: 'morale', value: 3, feedback: '更衣室的气氛回来了，队友开始拿这事跟你开玩笑——能被拿来开玩笑，就是过去了。' },
       ],
@@ -186,6 +188,7 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         return clamp(0.70 + (discipline - 78) * 0.010, 0.35, 0.93);
       },
       effects: [
+        { type: 'attr', target: 'defense', value: 1, feedback: '那次意外之后，你在对抗中学会了控制身体。' },
         { type: 'meta', target: 'discipline', value: 6, feedback: '你坐在检查室门口等到结果出来——只是骨挫伤，两周。你松了口气，然后把这句话当着全队又说了一遍："那一下是我的问题。"' },
         { type: 'meta', target: 'morale', value: 5, feedback: '队友复出第一场，第一个击掌的对象是你。有些信任是摔出来的。' },
         { type: 'meta', target: 'fame', value: 6, feedback: '这事被记者写成"更衣室里真正的担当"，篇幅不大，但每个字都对。' },
@@ -300,6 +303,8 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         { type: 'meta', target: 'health', value: 7, feedback: '你在训练馆里独自加练了三周，把整季积攒的酸痛一点点清掉。季后赛首场，你的腿是新的。' },
         { type: 'meta', target: 'stamina', value: 6, feedback: '当别人带着八十二场的疲惫进季后赛时，你只带了七十场。' },
         { type: 'meta', target: 'morale', value: 3, feedback: '第一轮你打出了生涯最好的一组数据，没人再提轮休那件事。' },
+        // 2026-12-04：轮休的直接意义就是季后赛更有力气，把它变成真机制（季后赛场次加成）
+        { type: 'playoff_boost', target: 'playoff', value: 0.08, feedback: '赛程表上你少打了三场，进入季后赛时体能储备明显更厚。' },
       ],
       failureEffects: [
         { type: 'meta', target: 'fame', value: -5, feedback: '联盟开出了罚单，主场球迷举着"退票"的牌子拍照。你成了那个"不肯为球迷打球"的人。' },
@@ -317,6 +322,7 @@ export const NBA_DAILY_EVENTS: GameEvent[] = [
         { type: 'meta', target: 'fame', value: 6, feedback: '你打了十九分钟，拿下十四分，然后在全场起立鼓掌中被换下。最后一个主场的这十九分钟，比数据重要。' },
         { type: 'meta', target: 'morale', value: 4, feedback: '散场时有个小孩举着你签名的球，笑得比赢了球还开心。你想，这就够了。' },
         { type: 'meta', target: 'health', value: 2, feedback: '时间控制得刚好，既给了交代也没透支。' },
+        { type: 'meta', target: 'marketability', value: 2, feedback: '这段"老将谢幕"的短视频在赛后刷屏，品牌方很喜欢这个叙事。' },
       ],
       failureEffects: [
         { type: 'meta', target: 'health', value: -4, feedback: '第二节一次寻常的落地，你的脚踝崴了一下。为了十九分钟，差点搭上整个季后赛。' },

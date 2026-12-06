@@ -20,6 +20,8 @@ const VALID_EFFECT_TYPES = new Set([
   'marketValue', 'culturalScore', 'lifestyleModifier', 'playoff_boost', 'potential', 'honor',
   // Phase A2/B 新增的进程驱动 / 封星 effect 类型（与 types/index.ts 的 EventEffect 联合类型对齐）
   'usRecruit', 'declareDraft', 'eliteInvitation', 'seasonCompetition',
+  // 跨赛季剧情旗标（2026-12-06）：写入 player.storyFlags，供后续赛季的 condition 读取
+  'storyFlag',
 ]);
 // attr 单事件增减上限（绝对值）
 const ATTR_MAX_DELTA = 5;
@@ -47,7 +49,7 @@ function makeMockPlayer(stage: CareerStage): Player {
   for (const k of Object.keys(p.attributes) as (keyof typeof p.attributes)[]) {
     p.attributes[k] = 80;
   }
-  p.ovr = calcOVR(p.attributes);
+  p.ovr = calcOVR(p.attributes, p.position);
   p.metaAttributes.fame = 90;
   p.metaAttributes.morale = 80;
   p.metaAttributes.purity = 80;
@@ -99,6 +101,35 @@ function checkEffect(ev: GameEvent, eff: EventEffect, kind: 'success' | 'failure
     if (kind === 'success') {
       warn(ev, `success effect(${eff.type}/${eff.target}) 缺少 feedback 叙事`);
     }
+  }
+}
+
+// ========== 事件链校验：nextEventId 必须指向真实事件、不自指、阶段需有交集、不得成环 ==========
+const EVENT_BY_ID = new Map(EVENT_LIBRARY.map(e => [e.id, e]));
+
+function checkEventChain(ev: GameEvent): void {
+  if (!ev.nextEventId) return;
+  if (ev.nextEventId === ev.id) {
+    err(ev, `nextEventId 指向了自己，会形成自环`);
+    return;
+  }
+  const target = EVENT_BY_ID.get(ev.nextEventId);
+  if (!target) {
+    err(ev, `nextEventId "${ev.nextEventId}" 不存在于事件库`);
+    return;
+  }
+  const sharedStage = target.stage.some(st => ev.stage.includes(st));
+  if (!sharedStage) {
+    warn(ev, `nextEventId "${target.id}" 与本源事件的 stage 无交集（${ev.stage.join('/')} vs ${target.stage.join('/')}），结算时会被阶段校验拦截`);
+  }
+  // 环检测：沿 nextEventId 走最多 16 步
+  let cur: GameEvent | undefined = target;
+  for (let i = 0; i < 16 && cur; i++) {
+    if (cur.id === ev.id) {
+      err(ev, `nextEventId 链路成环（${ev.id} → ... → ${ev.id}）`);
+      return;
+    }
+    cur = cur.nextEventId ? EVENT_BY_ID.get(cur.nextEventId) : undefined;
   }
 }
 
@@ -198,6 +229,7 @@ function main(): void {
 
   for (const ev of EVENT_LIBRARY) {
     validateEvent(ev);
+    checkEventChain(ev);
   }
   checkCoverage();
 

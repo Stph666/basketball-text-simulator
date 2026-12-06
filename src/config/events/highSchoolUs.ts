@@ -332,12 +332,12 @@ export const HIGH_SCHOOL_US_EVENTS: GameEvent[] = [
           { type: 'meta', target: 'fame', value: 28, feedback: '全州直播镜头追着你跑，你的名字登上了本州所有篮球版面的头条！' },
           { type: 'attr', target: 'shooting', value: 2, feedback: '大场面让你的投射信心暴涨。' },
           { type: 'marketValue', target: 'marketValue', value: 20, feedback: '球鞋品牌的代表已经在看台物色你。' },
-          { type: 'seasonCompetition', target: 'hs_state_championship', value: 'champion' },
+          { type: 'seasonCompetition', target: 'hs_state_championship', value: 'champion', feedback: '州锦标赛冠军奖杯被你们高高举起，全州的头条都写满了你的名字。' },
           { type: 'honor', target: 'usStateChampion', value: 1, feedback: '你率队夺得州锦标赛冠军，全州篮球版面的头条都留给了你。' },
         ],
         failureEffects: [
           { type: 'meta', target: 'fame', value: 8, feedback: '决赛里稍显紧张，球队遗憾落败，但全州直播仍让你的名字被更多人记住。封星还需更高舞台。' },
-          { type: 'seasonCompetition', target: 'hs_state_championship', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'hs_state_championship', value: 'finalist', feedback: '州决赛折戟，但你已经站上了全州最高舞台。' },
         ],
       },
       {
@@ -349,7 +349,7 @@ export const HIGH_SCHOOL_US_EVENTS: GameEvent[] = [
           { type: 'meta', target: 'fame', value: 18, feedback: '教练们欣赏你的坚韧，私下交流着你的名字。' },
           { type: 'attr', target: 'defense', value: 2, feedback: '顶级对抗中你的防守硬度肉眼可见地提升。' },
           { type: 'attr', target: 'rebounding', value: 2, feedback: '卡位意识更成熟了。' },
-          { type: 'seasonCompetition', target: 'hs_state_championship', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'hs_state_championship', value: 'finalist', feedback: '州决赛折戟，但你已经站上了全州最高舞台。' },
         ],
         failureEffects: [
           { type: 'meta', target: 'morale', value: -2, feedback: '球队没能赢下这场硬仗，你的个人光芒稍被掩盖。' },
@@ -389,6 +389,7 @@ export const HIGH_SCHOOL_US_EVENTS: GameEvent[] = [
         text: '收敛训练时间，先把核心课程学分补回来',
         dynamicProb: (p: Player) => clamp(0.75 + (p.discipline - 50) * 0.006, 0.55, 0.95),
         effects: [
+          { type: 'attr', target: 'shooting', value: 1, feedback: '你把等待资格结果的时间全砸在了投篮机上。' },
           { type: 'meta', target: 'discipline', value: 5, feedback: '你把每周三个晚上留给了课本，顾问说你交上来的作业是这批球员里最整齐的一份。' },
           { type: 'meta', target: 'fame', value: 4, feedback: '有人把你的一周时间表发到了网上，评论区说这才是真正想打大学球的样子。' },
         ],
@@ -431,6 +432,7 @@ export const HIGH_SCHOOL_US_EVENTS: GameEvent[] = [
         text: '每一封都认真看完，和家人一起列清单',
         dynamicProb: (p: Player) => clamp(0.80 + (p.metaAttributes.morale - 60) * 0.005, 0.60, 0.95),
         effects: [
+          { type: 'marketValue', target: 'marketValue', value: 5, feedback: '球探开始把你的名字写进观察名单，身价水涨船高。' },
           { type: 'meta', target: 'discipline', value: 4, feedback: '你在餐桌上摊开地图，把每所学校的距离、专业和上场时间都列了一遍——你妈说这是她第一次见你这么认真。' },
           { type: 'meta', target: 'morale', value: 3, feedback: '清单越列越短，心里的石头也一块块落了地。' },
         ],

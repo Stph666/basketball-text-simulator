@@ -9,7 +9,7 @@
 // ============================================================
 
 import type { Player, SeasonCompetition, CompetitionStageId } from '../types';
-import { clamp } from './random';
+import { clamp, random } from './random';
 
 // 美高赛事阶段链定义（本期仅美高路线；国内耐高 CHBL 在 A2 接入）
 const US_HS_COMPETITION_DEFS: Record<
@@ -127,7 +127,7 @@ export function advanceSeasonCompetitions(player: Player): void {
       // 胜率随 OVR 提升；对手 OVR 基准逐阶段可配（CHBL 基层弱→八强强），美高不传→默认 50，行为不变
       const oppOvr = comp.stageDifficulty?.[i] ?? 50;
       const winProb = clamp((player.ovr - oppOvr) / 22, 0.25, 0.97);
-      const win = Math.random() < winProb;
+      const win = random() < winProb;
       auto[stages[i]] = win ? 'win' : 'lose';
       if (!win) {
         eliminated = true;

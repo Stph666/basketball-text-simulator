@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useGameStore } from '../../store/gameStore';
 import {
   ORIGINS, POSITIONS, FAMILIES,
@@ -7,10 +7,16 @@ import {
   calcOVR, getSchoolStars,
   YOUTH_CLUBS_CN,
 } from '../../config/game-data';
-import type { Origin, Position, Family, HighSchool, YouthClub, CoreAttribute } from '../../types';
+import type { Origin, Position, Family, HighSchool, YouthClub, CoreAttribute, GrowthArchetype } from '../../types';
 import { CORE_ATTRIBUTES, CORE_ATTRIBUTE_NAMES } from '../../types';
 import { getPotentialGrade } from '../../utils/player';
-import { computeInitialAttributes, rollPotentialAndArchetype } from '../../utils/playerFactory';
+import { computeInitialAttributes, computePotentialFromBuild, rollGrowthArchetype, rollPotentialFromSeed } from '../../utils/playerFactory';
+import {
+  startClassicBuild, pickClassicCard, rerollClassicCards,
+  classicPicksToAttributes, classicPicksToPotential,
+  CLASSIC_ROUND_ORDER,
+  type ClassicBuildState,
+} from '../../utils/classicBuild';
 
 // ======== 样式常量（苹果浅色主题：与 index.css :root token 对齐） ========
 const ACCENT = 'var(--accent)';
@@ -28,6 +34,18 @@ const BORDER = 'var(--border-color)';
 const BORDER_ACCENT = 'var(--accent)';
 const RADIUS = 18;
 const RADIUS_SM = 12;
+
+// 成长曲线文案（2026-12-04 可玩性改造）：潜力已确定，玩家只需选择"什么时候兑现"
+const GROWTH_LABEL: Record<GrowthArchetype, string> = {
+  early: '早熟',
+  standard: '标准',
+  late: '晚熟',
+};
+const GROWTH_DESC: Record<GrowthArchetype, string> = {
+  early: '18-22 岁冲得最快，但 26 岁后基本定型，巅峰来得早、去得也早。',
+  standard: '均衡兑现，25-30 岁达到巅峰，最稳的一条路。',
+  late: '22 岁前涨得慢，容易被人看轻；24-34 岁持续走高，大器晚成。',
+};
 const GLASS_BG = 'var(--bg-card)';
 const GLASS_BORDER = 'var(--border-color)';
 
@@ -89,10 +107,19 @@ export const CharacterCreation: React.FC = () => {
   const [developmentRoute, setDevelopmentRoute] = useState<'campus' | 'youthTraining'>('campus');
   const [youthClub, setYouthClub] = useState<YouthClub>(YOUTH_CLUBS_CN[0]);
   const [background, setBackground] = useState<'street' | 'academy'>('street');
+  // ===== 经典模式（抽卡建号）状态 =====
+  // 首页「开始生涯 · 抽卡」会通过 pendingBuildMode 预选模式，进页面即消费
+  const [buildMode, setBuildMode] = useState<'custom' | 'classic'>(
+    () => useGameStore.getState().pendingBuildMode ?? 'custom',
+  );
+  const [classic, setClassic] = useState<ClassicBuildState | null>(null);
+  const [classicFlash, setClassicFlash] = useState<string | null>(null);
 
-  // 潜力预 roll（POTENTIAL_SOFT_CAP Q1）：预览=实际，重摇限 3 次
-  const [potentialPreset, setPotentialPreset] = useState(() => rollPotentialAndArchetype('street'));
-  const [rerollCount, setRerollCount] = useState(0);
+  // 成长型预 roll（2026-12-04 可玩性改造）：潜力已改为由建模 + 出身确定，不再随机；
+  // 这里只预 roll「成长型」这一个随机项（早熟/标准/晚熟），且不再提供重摇。
+  const [growthArchetypePreset, setGrowthArchetypePreset] = useState<GrowthArchetype>(() => rollGrowthArchetype());
+  // 随机种子（2026-12-04 种子闭环）：留空 = 开新种子；填入归档里复制的种子 = 复现同一段生涯
+  const [seedInput, setSeedInput] = useState(() => useGameStore.getState().pendingSeed ?? '');
 
   // ===== 派生数据 =====
   const availableHighSchools = origin.region === 'china' ? HIGH_SCHOOLS_CN : HIGH_SCHOOLS_US;
@@ -135,16 +162,32 @@ export const CharacterCreation: React.FC = () => {
     return computeInitialAttributes({ origin, position, family, highSchool, youthClub }, bodyBuild, false);
   }, [origin, position, family, highSchool, youthClub, bodyBuild]);
 
-  const previewOVR = useMemo(() => calcOVR(previewAttrs), [previewAttrs]);
+  const previewOVR = useMemo(() => calcOVR(previewAttrs, position.id), [previewAttrs, position.id]);
 
-  // 潜力预览（POTENTIAL_SOFT_CAP Q1）：预 roll 的潜力 = 实战值（预览=实际）
-  const previewPotential = potentialPreset.potential;
+  // 潜力预览（2026-12-04 可玩性改造）：潜力完全由建模 + 出身 + 启蒙决定，玩家所见即所得。
+  // bodyBuild 依赖身高/体重/臂展，所以拖动滑杆时潜力会实时变化 —— 这就是"建模决定天赋"。
+  const previewPotential = useMemo(
+    () => computePotentialFromBuild(background, bodyBuild, origin),
+    [background, bodyBuild, origin],
+  );
 
-  // 重摇潜力（限 3 次）
-  const handleReroll = () => {
-    if (rerollCount >= 3) return;
-    setPotentialPreset(rollPotentialAndArchetype(background));
-    setRerollCount(rerollCount + 1);
+  // 成长型预 roll（2026-12-04）：填了种子时由种子确定性推导，保证同种子复现
+  useEffect(() => {
+    const s = seedInput.trim();
+    if (!s) return;
+    setGrowthArchetypePreset(rollPotentialFromSeed(s, background, bodyBuild, origin).growthArchetype);
+  }, [seedInput, background, bodyBuild, origin]);
+
+  // 首页带来的建号模式是一次性的：消费掉，避免下次「开始生涯」还停在抽卡模式
+  useEffect(() => {
+    const pending = useGameStore.getState().pendingBuildMode;
+    if (pending) useGameStore.getState().setPendingBuildMode(null);
+  }, []);
+
+  // 重新随机成长型（2026-12-04）：潜力不再可变，只允许换曲线形状（早熟/标准/晚熟）
+  const handleRerollGrowth = () => {
+    if (seedInput.trim()) return;
+    setGrowthArchetypePreset(rollGrowthArchetype());
   };
 
   // ===== 创建球员 =====
@@ -167,7 +210,31 @@ export const CharacterCreation: React.FC = () => {
       wingspan,
       developmentRoute: origin.region === 'china' ? developmentRoute : 'campus',
       background,
-      preset: potentialPreset,
+      // 2026-12-04 可玩性改造：潜力由建模 + 出身 + 启蒙确定（不再是随机 roll），
+      // 有种子时成长型也由种子推导，保证「同种子 = 同一生涯」。
+      // 2026-12-04 经典模式：抽卡模式下属性与潜力来自抽卡结果，preset 用抽卡算出的潜力。
+      ...(buildMode === 'classic' && classic?.done
+        ? {
+            buildMode: 'classic' as const,
+            classicAttributes: classicPicksToAttributes(classic.picks),
+            preset: {
+              potential: classicPicksToPotential(classic.picks),
+              growthArchetype: seedInput.trim()
+                ? rollPotentialFromSeed(seedInput.trim(), background, bodyBuild, origin).growthArchetype
+                : growthArchetypePreset,
+            },
+          }
+        : {
+            buildMode: 'custom' as const,
+            preset: {
+              potential: previewPotential,
+              growthArchetype: seedInput.trim()
+                ? rollPotentialFromSeed(seedInput.trim(), background, bodyBuild, origin).growthArchetype
+                : growthArchetypePreset,
+            },
+          }),
+      // 空串交给 store 生成新种子；非空则原样使用（同种子=同生涯）
+      seed: seedInput.trim() || undefined,
     });
   };
 
@@ -416,7 +483,7 @@ export const CharacterCreation: React.FC = () => {
                     color: SUCCESS,
                     fontWeight: 600,
                   }}>
-                    能力+{o.abilityBonus}
+                    能力+{o.abilityBonus}（六维+{(o.abilityBonus*1.6).toFixed(1)}）
                   </span>
                   <span style={{
                     fontSize: 11,
@@ -426,7 +493,7 @@ export const CharacterCreation: React.FC = () => {
                     color: WARNING,
                     fontWeight: 600,
                   }}>
-                    财富+{o.wealthBonus}
+                    财富+{(o.wealthBonus*2.5).toFixed(0)}万
                   </span>
                   <span style={{
                     fontSize: 11,
@@ -436,7 +503,7 @@ export const CharacterCreation: React.FC = () => {
                     color: ACCENT_BLUE,
                     fontWeight: 600,
                   }}>
-                    人脉+{o.connectionBonus}
+                    人脉+{o.connectionBonus}（名气+{o.connectionBonus*2}）
                   </span>
                 </div>
                 <div style={{ marginTop: 8 }}>
@@ -671,8 +738,203 @@ export const CharacterCreation: React.FC = () => {
   );
 
   // ===== Step 3: 身体建模 =====
+  // ===== 经典模式：抽卡建号渲染（借鉴 Perfect Player 的 build 玩法） =====
+  const CLASSIC_ATTR_LABEL: Record<CoreAttribute, string> = {
+    shooting: '投射', finishing: '终结', athleticism: '运动',
+    ballControl: '持球', defense: '防守', playmaking: '组织',
+  };
+
+  const ensureClassic = useCallback((): ClassicBuildState => {
+    if (classic) return classic;
+    const fresh = startClassicBuild(position.id);
+    setClassic(fresh);
+    return fresh;
+  }, [classic, position.id]);
+
+  const handleClassicPick = (idx: number) => {
+    const st = ensureClassic();
+    const card = st.cards[idx];
+    const next = pickClassicCard(st, idx, position.id);
+    setClassic(next);
+    if (card) setClassicFlash(`锁定「${CLASSIC_ATTR_LABEL[CLASSIC_ROUND_ORDER[st.round]]}」${card.value}`);
+    setTimeout(() => setClassicFlash(null), 1200);
+  };
+
+  const handleClassicReroll = () => {
+    const st = ensureClassic();
+    if (st.rerollsLeft <= 0) return;
+    setClassic(rerollClassicCards(st, position.id));
+  };
+
+  const handleModeSwitch = (mode: 'custom' | 'classic') => {
+    setBuildMode(mode);
+    if (mode === 'classic' && !classic) {
+      setClassic(startClassicBuild(position.id));
+    }
+  };
+
+  const renderClassicStep = () => {
+    const st = ensureClassic();
+    const attr = CLASSIC_ROUND_ORDER[st.round];
+    const done = st.done;
+    const attrs = classicPicksToAttributes(st.picks);
+    const pot = classicPicksToPotential(st.picks);
+
+    return (
+      <div className="creation-step animate-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div>
+          <h2 style={{ fontSize: 24, marginBottom: 8, color: TEXT_PRIMARY }}>🎴 抽卡建号（经典模式）</h2>
+          <p style={{ color: TEXT_SECONDARY, fontSize: 14, lineHeight: 1.6 }}>
+            每轮抽 5 名球员，挑一张，把他的一项能力<b>扣到你身上</b>。抽到什么就是什么——
+            可能开局就是超巨胚子，也可能一手烂牌。{done ? '' : `还剩 ${CLASSIC_ROUND_ORDER.length - st.round} 轮。`}
+          </p>
+        </div>
+
+        {/* 已锁定的属性 */}
+        <div style={{ ...glassCard, padding: 16 }}>
+          <div style={{ fontSize: 12, color: TEXT_MUTED, marginBottom: 10, letterSpacing: 1 }}>
+            已锁定 {st.picks.length}/{CLASSIC_ROUND_ORDER.length}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+            {CORE_ATTRIBUTES.map(a => {
+              const picked = st.picks.find(p => p.attr === a);
+              return (
+                <div key={a} style={{
+                  padding: '8px 10px',
+                  borderRadius: RADIUS_SM,
+                  background: picked ? 'rgba(255,107,53,0.10)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${picked ? BORDER_ACCENT : BORDER}`,
+                }}>
+                  <div style={{ fontSize: 11, color: TEXT_MUTED }}>{CLASSIC_ATTR_LABEL[a]}</div>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: picked ? ACCENT : TEXT_MUTED }}>
+                    {picked ? picked.card.value : '—'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {!done && (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ fontSize: 14, color: TEXT_PRIMARY, fontWeight: 700 }}>
+                第 {st.round + 1} 轮 · 正在抽 <span style={{ color: ACCENT }}>{CLASSIC_ATTR_LABEL[attr]}</span>
+              </div>
+              <button
+                onClick={handleClassicReroll}
+                disabled={st.rerollsLeft <= 0}
+                style={{
+                  padding: '6px 14px', fontSize: 12, borderRadius: 20,
+                  border: `1px solid ${BORDER}`,
+                  background: st.rerollsLeft > 0 ? BG_CARD : 'transparent',
+                  color: st.rerollsLeft > 0 ? TEXT_PRIMARY : TEXT_MUTED,
+                  cursor: st.rerollsLeft > 0 ? 'pointer' : 'not-allowed',
+                }}
+              >
+                🎲 换一批（剩 {st.rerollsLeft}）
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+              {st.cards.map((card, i) => (
+                <button
+                  key={i}
+                  onClick={() => handleClassicPick(i)}
+                  style={{
+                    textAlign: 'left',
+                    padding: 12,
+                    borderRadius: RADIUS_SM,
+                    border: `1px solid ${card.legend ? '#fbbf24' : BORDER}`,
+                    background: card.legend ? 'rgba(251,191,36,0.10)' : BG_CARD,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    transition: 'transform .15s, box-shadow .15s',
+                  }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(-3px)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = 'none'; }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 700, color: TEXT_PRIMARY, marginBottom: 2 }}>
+                    {card.legend ? '★ ' : ''}{card.player.name}
+                  </div>
+                  <div style={{ fontSize: 11, color: TEXT_MUTED, marginBottom: 8 }}>
+                    {card.player.pos}{card.player.pos2 ? `/${card.player.pos2}` : ''} · OVR {card.player.ovr}
+                  </div>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: ACCENT }}>
+                    {card.value}
+                  </div>
+                  <div style={{ fontSize: 10, color: TEXT_MUTED }}>
+                    原始 {card.rawValue}
+                    {card.penalty < 0.999 ? ` ×${card.penalty.toFixed(2)}` : ''}
+                  </div>
+                </button>
+              ))}
+            </div>
+            {classicFlash && (
+              <div style={{ fontSize: 13, color: SUCCESS, fontWeight: 700 }}>✅ {classicFlash}</div>
+            )}
+          </>
+        )}
+
+        {done && (
+          <div style={{ ...glassCard, padding: 20, textAlign: 'center' }}>
+            <div style={{ fontSize: 13, color: TEXT_MUTED, marginBottom: 6 }}>抽卡完成 · 初始 OVR</div>
+            <div style={{ fontSize: 44, fontWeight: 900, color: ACCENT }}>{calcOVR(attrs, position.id)}</div>
+            <div style={{ fontSize: 13, color: TEXT_SECONDARY, marginTop: 6 }}>
+              潜力上限 <b style={{ color: ACCENT }}>{pot} · {getPotentialGrade(pot)}</b>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderBodyStep = () => {
     const gradeColor = GRADE_COLORS[bodyBuild.grade] || GRADE_COLORS.C;
+
+    // 2026-12-04 经典模式：本步顶部先让玩家二选一（自建 / 抽卡），再渲染对应内容
+    const modeSwitcher = (
+      <div style={{
+        display: 'flex', gap: 10, padding: 6,
+        background: 'rgba(255,255,255,0.05)', borderRadius: RADIUS_SM,
+        border: `1px solid ${BORDER}`,
+      }}>
+        {([
+          ['custom', '🧬 自建模式', '按身高/臂展/体重算出属性，可预期'],
+          ['classic', '🎴 经典模式', '抽卡决定属性，抽到什么是什么'],
+        ] as const).map(([mode, label, desc]) => (
+          <button
+            key={mode}
+            onClick={() => handleModeSwitch(mode)}
+            style={{
+              flex: 1, padding: '10px 12px', borderRadius: 10,
+              border: `1px solid ${buildMode === mode ? BORDER_ACCENT : 'transparent'}`,
+              background: buildMode === mode ? 'rgba(255,107,53,0.14)' : 'transparent',
+              color: buildMode === mode ? ACCENT : TEXT_SECONDARY,
+              cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
+            }}
+          >
+            <div style={{ fontSize: 14, fontWeight: 800 }}>{label}</div>
+            <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 2 }}>{desc}</div>
+          </button>
+        ))}
+      </div>
+    );
+
+    if (buildMode === 'classic') {
+      return (
+        <div className="creation-step animate-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div>
+            <h2 style={{ fontSize: 24, marginBottom: 8, color: TEXT_PRIMARY }}>📏 塑造你的球员</h2>
+            <p style={{ color: TEXT_SECONDARY, fontSize: 14, lineHeight: 1.6 }}>
+              两种建号方式共用同一套后续规则，选一个你喜欢的
+            </p>
+          </div>
+          {modeSwitcher}
+          {renderClassicStep()}
+        </div>
+      );
+    }
 
     return (
       <div className="creation-step animate-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -682,6 +944,7 @@ export const CharacterCreation: React.FC = () => {
             拖动滑块调整身体数据，右侧实时显示建模评价
           </p>
         </div>
+        {modeSwitcher}
 
         <div style={{
           display: 'grid',
@@ -928,6 +1191,32 @@ export const CharacterCreation: React.FC = () => {
               lineHeight: 1.6,
             }}>
               {bodyBuild.description}
+            </div>
+
+            {/* 建模 -> 潜力 的直接影响（2026-12-04 可玩性改造，反馈 #6）
+                以前这里的等级只是一句评语，S 级身形和 D 级身形在数值上毫无区别；
+                现在综合分直接折成潜力，玩家捏身体时能当场看到上限变化。 */}
+            <div style={{
+              width: '100%',
+              padding: '10px 12px',
+              borderRadius: RADIUS_SM,
+              background: bodyBuild.potentialBonus >= 0 ? 'rgba(74,222,128,0.10)' : 'rgba(239,68,68,0.10)',
+              border: `1px solid ${bodyBuild.potentialBonus >= 0 ? 'rgba(74,222,128,0.28)' : 'rgba(239,68,68,0.28)'}`,
+              textAlign: 'center',
+            }}>
+              <div style={{ fontSize: 12, color: TEXT_MUTED, marginBottom: 2 }}>
+                建模对潜力的影响
+              </div>
+              <div style={{
+                fontSize: 18,
+                fontWeight: 800,
+                color: bodyBuild.potentialBonus >= 0 ? SUCCESS : DANGER,
+              }}>
+                {bodyBuild.potentialBonus >= 0 ? '+' : ''}{bodyBuild.potentialBonus} 潜力上限
+              </div>
+              <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 2 }}>
+                综合评分 {bodyBuild.totalScore.toFixed(2)} · S +10 / A +6 / B +2 / C -2 / D -8
+              </div>
             </div>
 
             {/* 属性效果 */}
@@ -1255,7 +1544,7 @@ export const CharacterCreation: React.FC = () => {
         {/* 打野球（街头背景） */}
         <div
           style={getOptionCardStyle(background === 'street')}
-          onClick={() => { setBackground('street'); setPotentialPreset(rollPotentialAndArchetype('street')); setRerollCount(0); }}
+          onClick={() => { setBackground('street'); setGrowthArchetypePreset(rollGrowthArchetype()); }}
           onMouseEnter={e => {
             if (background !== 'street') (e.currentTarget as HTMLElement).style.borderColor = ACCENT;
           }}
@@ -1286,7 +1575,7 @@ export const CharacterCreation: React.FC = () => {
         {/* 篮球培训（学院背景） */}
         <div
           style={getOptionCardStyle(background === 'academy')}
-          onClick={() => { setBackground('academy'); setPotentialPreset(rollPotentialAndArchetype('academy')); setRerollCount(0); }}
+          onClick={() => { setBackground('academy'); setGrowthArchetypePreset(rollGrowthArchetype()); }}
           onMouseEnter={e => {
             if (background !== 'academy') (e.currentTarget as HTMLElement).style.borderColor = ACCENT;
           }}
@@ -1404,6 +1693,10 @@ export const CharacterCreation: React.FC = () => {
   // ===== Step 7: 确认创建 =====
   const renderConfirmStep = () => {
     const gradeColor = GRADE_COLORS[bodyBuild.grade] || GRADE_COLORS.C;
+    // 经典模式：确认页展示抽卡得到的属性与潜力
+    const isClassic = buildMode === 'classic' && !!classic?.done;
+    const shownAttrs = isClassic ? classicPicksToAttributes(classic!.picks) : previewAttrs;
+    const shownPotential = isClassic ? classicPicksToPotential(classic!.picks) : previewPotential;
 
     return (
       <div className="creation-step animate-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -1529,7 +1822,7 @@ export const CharacterCreation: React.FC = () => {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {CORE_ATTRIBUTES.map(attr => {
-              const val = previewAttrs[attr];
+              const val = shownAttrs[attr];
               const pct = (val / 99) * 100;
               return (
                 <div key={attr} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1587,26 +1880,29 @@ export const CharacterCreation: React.FC = () => {
             fontWeight: 900,
             color: ACCENT,
           }}>
-            {previewPotential} · {getPotentialGrade(previewPotential)}
+            {shownPotential} · {getPotentialGrade(shownPotential)}
           </div>
           <button
-            onClick={handleReroll}
-            disabled={rerollCount >= 3}
+            onClick={handleRerollGrowth}
+            disabled={!!seedInput.trim()}
             style={{
               marginTop: 8,
               padding: '6px 14px',
               fontSize: 12,
               borderRadius: 20,
               border: `1px solid ${BORDER}`,
-              background: rerollCount >= 3 ? 'transparent' : BG_CARD,
-              color: rerollCount >= 3 ? TEXT_MUTED : TEXT_PRIMARY,
-              cursor: rerollCount >= 3 ? 'not-allowed' : 'pointer',
+              background: seedInput.trim() ? 'transparent' : BG_CARD,
+              color: seedInput.trim() ? TEXT_MUTED : TEXT_PRIMARY,
+              cursor: seedInput.trim() ? 'not-allowed' : 'pointer',
             }}
           >
-            🎲 重摇（{rerollCount}/3）
+            {seedInput.trim() ? '🔒 种子已锁定成长曲线' : `🎲 换一个成长曲线（当前：${GROWTH_LABEL[growthArchetypePreset]}）`}
           </button>
-          <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 6 }}>
-            潜力是 OVR 上限：到达后成长与事件收益大幅衰减；稀有事件可突破上限
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 6, lineHeight: 1.5 }}>
+            潜力 = 建模天赋 + 出身能力 + 篮球启蒙，<strong>不靠随机</strong>；拖动身高/臂展/体重会实时改变它
+          </div>
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 4, lineHeight: 1.5 }}>
+            成长曲线只决定你什么时候兑现：{GROWTH_DESC[growthArchetypePreset]}
           </div>
         </div>
 
@@ -1669,6 +1965,58 @@ export const CharacterCreation: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* 随机种子（种子闭环） */}
+        <div style={{ ...glassCard, padding: 16 }}>
+          <div style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: TEXT_MUTED,
+            marginBottom: 8,
+            textTransform: 'uppercase',
+            letterSpacing: 1,
+          }}>
+            随机种子 · 可选
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <input
+              value={seedInput}
+              onChange={e => setSeedInput(e.target.value)}
+              placeholder="留空 = 全新随机生涯；粘贴种子 = 复现该生涯"
+              style={{
+                flex: 1,
+                padding: '10px 14px',
+                borderRadius: RADIUS_SM,
+                border: `1px solid ${BORDER}`,
+                background: 'rgba(0,0,0,0.2)',
+                color: TEXT_PRIMARY,
+                fontSize: 13,
+                fontFamily: 'inherit',
+                outline: 'none',
+              }}
+            />
+            {seedInput.trim() ? (
+              <button
+                onClick={() => setSeedInput('')}
+                style={{
+                  padding: '8px 14px',
+                  fontSize: 12,
+                  borderRadius: RADIUS_SM,
+                  border: `1px solid ${BORDER}`,
+                  background: 'transparent',
+                  color: TEXT_SECONDARY,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                清空
+              </button>
+            ) : null}
+          </div>
+          <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 8, lineHeight: 1.6 }}>
+            同一串种子 + 同一套选择 = 同一段生涯。退役后的总结卡会显示本段种子，可复制后在这里复现。
+          </div>
+        </div>
 
         {/* 按钮 */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
@@ -1756,7 +2104,15 @@ export const CharacterCreation: React.FC = () => {
         </button>
         <button
           className="btn btn-primary btn-lg"
-          onClick={() => setStep(getNextStep(step))}
+          onClick={() => {
+            // 2026-12-04 经典模式：没抽完卡不允许进入下一步，避免"半套属性"建号
+            if (step === 3 && buildMode === 'classic' && !classic?.done) {
+              setClassicFlash('请先把 6 轮抽卡完成');
+              setTimeout(() => setClassicFlash(null), 1500);
+              return;
+            }
+            setStep(getNextStep(step));
+          }}
           style={{ flex: 1, maxWidth: 360 }}
         >
           继续 →

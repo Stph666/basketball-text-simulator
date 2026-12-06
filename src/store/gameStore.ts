@@ -4,12 +4,13 @@ import type {
   GameEvent, SeasonRecord, GameConfig,
   TrainingFocusCategory,
 } from '../types';
+import type { AwardRace } from '../utils/awards';
 import {
   GAME_CONFIG,
   CBA_TEAMS,
   AVAILABLE_ASSETS,
 } from '../config/game-data';
-import { clamp } from '../utils/random';
+import { clamp, setRandomSeed } from '../utils/random';
 import { formatWealth } from '../utils/format';
 import { isTrainingFocusValid } from '../utils/training';
 import { simulateSeasonStats } from '../utils/simulation';
@@ -24,7 +25,7 @@ import { createInitialPlayer } from '../utils/playerFactory';
 import type { CreatePlayerInput } from '../utils/playerFactory';
 import { calculateRookieSalary, applyDraftFameBonus } from '../utils/offers';
 import {
-  applyCollegeEnrollment, investRetirementFund, purchaseAsset, calculateAssetRefund,
+  applyCollegeEnrollment, investRetirementFund, purchaseAsset, calculateAssetRefund, getAssetLockState,
 } from '../utils/assets';
 
 // 财富展示（DECOUPLING 批1：统一收敛到 utils/format.formatWealth）
@@ -95,8 +96,18 @@ export interface GameState {
   // 新闻简报
   newsBriefing: string[];
   seasonHonorsPopup: import('../types').HonorEntry[] | null;
+  /** 2026-12-05 奖项评选明细：和全联盟一起排名后的结果 */
+  awardRaces: AwardRace[] | null;
   // 事件触发次数追踪（用于 maxTriggersPerCareer 校验）
   eventTriggerCounts: Record<string, number>;
+  // 本段生涯的随机种子（2026-12-04 种子闭环：可复制、可复现；archived 时写入档案）
+  runSeed: string;
+  // 从归档「用该种子重开」带到建号页的种子（transient，建号后清空）
+  pendingSeed: string | null;
+  setPendingSeed: (seed: string | null) => void;
+  // 首页直接选「自建 / 抽卡」后带进建号页的建号模式（transient，进页面即消费）
+  pendingBuildMode: 'custom' | 'classic' | null;
+  setPendingBuildMode: (mode: 'custom' | 'classic' | null) => void;
   // 声音：双通道（背景音乐 / 按钮音效），各自独立音量与静音
   bgmVolume: number;
   bgmMuted: boolean;
@@ -177,12 +188,20 @@ export const useGameStore = create<GameState>((set, get) => ({
   trainingFocus: { skills: 25, athleticism: 25, defense: 25, rest: 25 },
   newsBriefing: [],
   seasonHonorsPopup: null,
+  awardRaces: null,
   eventTriggerCounts: {},
+  runSeed: '',
+  pendingSeed: null,
+  pendingBuildMode: null,
 
   // ===== 基础 Actions =====
   setScreen: (screen) => set({ screen }),
 
   setNotification: (msg) => set({ notification: msg }),
+
+  setPendingSeed: (seed) => set({ pendingSeed: seed }),
+
+  setPendingBuildMode: (mode) => set({ pendingBuildMode: mode }),
 
   // ===== 彻底重置并回到创建页（意外结算页「重新开始」用） =====
   restartCareer: () => {
@@ -207,6 +226,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       trainingFocus: { skills: 25, athleticism: 25, defense: 25, rest: 25 },
       newsBriefing: [],
       seasonHonorsPopup: null,
+      awardRaces: null,
       eventTriggerCounts: {},
     });
   },
@@ -273,7 +293,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   // ===== 创建球员 =====
   createPlayer: (data) => {
     // DECOUPLING 批2：数值生成下沉 utils/playerFactory.createInitialPlayer，store 只调函数 + set。
-    const player = createInitialPlayer(data);
+    // 2026-12-04 种子闭环：若玩家指定了种子则用它播种（同种子=同生涯），否则内部生成新种子。
+    const runSeed = setRandomSeed(data.seed ?? null);
+    const player = createInitialPlayer({ ...data, seed: runSeed });
     set({
       player,
       screen: 'careerHub',
@@ -291,8 +313,11 @@ export const useGameStore = create<GameState>((set, get) => ({
       showCbaYouth: false,
       newsBriefing: [],
       seasonHonorsPopup: null,
+      awardRaces: null,
       lastEventResult: null,
       notification: null,
+      runSeed,
+      pendingSeed: null,
     });
     // 开新档：清掉旧存档（如有），避免与新手生涯混淆
     clearSave();
@@ -395,6 +420,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonJustCompleted: result.seasonJustCompleted,
       newsBriefing: result.newsBriefing,
       seasonHonorsPopup: result.seasonHonorsPopup,
+      awardRaces: result.awardRaces,
       draftResult: null,
     });
   },
@@ -539,6 +565,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonJustCompleted: false,
       seasonResult: null,
       seasonHonorsPopup: null,
+      awardRaces: null,
       notification: '你在单招体考中出现严重失误，与心仪的名校失之交臂，最终去了一所野鸡大学，从此寂寂无名。',
     });
     // 生涯结束：清档，避免主菜单残留"继续生涯"
@@ -567,7 +594,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     // 青训签约金
     updatedPlayer.wealth += 30000;
 
-    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
     set({
       player: updatedPlayer,
@@ -597,7 +624,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       updatedPlayer.draftPosition = null;
       updatedPlayer.isFreeAgent = true;
       updatedPlayer.teamName = '';
-      updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+      updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
       // 关键修复：必须填充 teamOffers，否则 renderFreeAgency 因空数组 return null 卡死
       const offers = generateFreeAgentOffers(updatedPlayer);
@@ -642,7 +669,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     updatedPlayer.wealth += updatedPlayer.contract.salaryPerYear;
     updatedPlayer.hasBirdRights = false;
-    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
     applyDraftFameBonus(updatedPlayer, draft.position);
 
@@ -733,7 +760,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     updatedPlayer.isFreeAgent = false;
     updatedPlayer.wealth += offer.salary;
     updatedPlayer.hasBirdRights = false;
-    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes);
+    updatedPlayer.ovr = calcOVR(updatedPlayer.attributes, updatedPlayer.position);
 
     // 生命周期补丁：签约进入职业联赛（含 NBA）时立即刷新标签，确保正确打上 TAG_ROOKIE/TAG_SUPERSTAR/TAG_VETERAN
     updatedPlayer.tags = calculatePlayerTags(updatedPlayer);
@@ -794,6 +821,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonJustCompleted: false,
       seasonResult: null,
       seasonHonorsPopup: null,
+      awardRaces: null,
       notification: '你的职业生涯已经结束。感谢你为篮球付出的一切！',
     });
     // 生涯结束：清档，避免主菜单残留"继续生涯"
@@ -835,6 +863,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       seasonJustCompleted: false,
       seasonResult: null,
       seasonHonorsPopup: null,
+      awardRaces: null,
       notification: '篮球别打了，书也别读了，打螺丝去吧。',
     });
     clearSave();
@@ -893,8 +922,18 @@ export const useGameStore = create<GameState>((set, get) => ({
     // 已拥有，不可重复购买
     if (player.assets.some(a => a.id === assetId)) return;
 
+    // 2026-12-04 可玩性改造（反馈 #4）：解锁门槛校验（赛季/名气/生涯薪资）
+    const lock = getAssetLockState(player, assetDef);
+    if (!lock.unlocked) {
+      set({ notification: `「${assetDef.name}」尚未解锁：需要 ${lock.reason}。` });
+      return;
+    }
+
     // 资金不足
-    if (player.wealth < assetDef.upfrontCost) return;
+    if (player.wealth < assetDef.upfrontCost) {
+      set({ notification: `资金不足，无法购买「${assetDef.name}」。` });
+      return;
+    }
 
     const updatedPlayer = purchaseAsset(player, assetDef);
 

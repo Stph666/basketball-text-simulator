@@ -11,6 +11,8 @@
 // ============================================================
 
 import { CORE_ATTRIBUTES } from '../../types';
+import { calcOVR } from '../../config/game-data';
+import { setRandomSeed } from '../../utils/random';
 import {
   ORIGINS, POSITIONS, FAMILIES, HIGH_SCHOOLS_CN, HIGH_SCHOOLS_US, getBodyBuild,
 } from '../../config/game-data';
@@ -46,18 +48,36 @@ console.log('\n[① 美高初始属性 +5]');
   assert(extra >= USA_HS_INITIAL_BONUS, `美高（有高中）比无高中起点高至少 ${USA_HS_INITIAL_BONUS}（实测 ${extra}）`);
 }
 
-// ---------- ② 属性区间 18-45 ----------
+// ---------- ② 属性区间 18-60（2026-12-04 出身接线后上限从 45 提到 60）----------
 console.log('\n[② 属性区间]');
 {
   const body = getBodyBuild(190, 82, 195, pos.id);
   let inRange = true;
+  let minSeen = 999;
+  let maxSeen = 0;
   for (let i = 0; i < 200; i++) {
     const attrs = computeInitialAttributes({ origin: china, position: pos, family, highSchool: hsCn, youthClub: null }, body, true);
     for (const attr of CORE_ATTRIBUTES) {
-      if (attrs[attr] < 18 || attrs[attr] > 45) { inRange = false; break; }
+      minSeen = Math.min(minSeen, attrs[attr]);
+      maxSeen = Math.max(maxSeen, attrs[attr]);
+      if (attrs[attr] < 18 || attrs[attr] > 60) { inRange = false; break; }
     }
   }
-  assert(inRange, '200 次采样属性均在 [18, 45]');
+  assert(inRange, `200 次采样属性均在 [18, 60]（实测 ${minSeen.toFixed(0)}~${maxSeen.toFixed(0)}）`);
+}
+
+// ---------- ②b 出身差异必须可感知（反馈 #1/#2）----------
+console.log('\n[②b 出身差异可感知]');
+{
+  const body = getBodyBuild(190, 82, 195, pos.id);
+  // 同一建模、同一家庭、同一随机种子，比较"美国出身 vs 中国出身"的开局 OVR
+  setRandomSeed('origin-check');
+  const pCn = computeInitialAttributes({ origin: china, position: pos, family, highSchool: hsCn, youthClub: null }, body, true);
+  setRandomSeed('origin-check');
+  const pUs = computeInitialAttributes({ origin: usa, position: pos, family, highSchool: hsUs, youthClub: null }, body, true);
+  const ovrCn = calcOVR(pCn);
+  const ovrUs = calcOVR(pUs);
+  assert(ovrUs - ovrCn >= 4, `美国出身开局 OVR 明显高于中国（${ovrUs} vs ${ovrCn}，差距 ${ovrUs - ovrCn} 点）`);
 }
 
 // ---------- ③ 文化分隔离 ----------

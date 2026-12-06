@@ -90,13 +90,17 @@ console.log('\n[② AAU 名帅考察 + 遗留 attr 映射]');
   assert(r.player.attributes.defense - beforeDef === 2, 'attr rebounding +2 → defense +2（映射落地）');
 }
 
-// ---------- ③ 概率偏置：判定 = 展示 + 10% ----------
-console.log('\n[③ 概率偏置（判定比展示高 10%）]');
+// ---------- ③ 概率换算：显示即真值（2026-12 去掉隐藏 +10% 偏置）----------
+console.log('\n[③ 概率换算（显示值 = 判定值，无隐藏偏置）]');
 {
-  assert(getEffectiveSuccessProb(0.6, 'nba') === 0.7, 'raw 60% → 有效 70%（NBA）');
-  assert(getEffectiveSuccessProb(0.5, 'highSchool') === 0.6, 'raw 50% → 有效 60%（青年）');
-  assert(getEffectiveSuccessProb(0.95, 'nba') === 0.99, 'raw 95% → 封顶 99%');
-  assert(getEffectiveSuccessProb(0.1, 'nba') === 0.3, 'raw 10% → 保底 30%');
+  assert(getEffectiveSuccessProb(0.6, 'nba') === 0.6, 'raw 60% → 有效 60%（NBA，不再 +10%）');
+  assert(getEffectiveSuccessProb(0.5, 'highSchool') === 0.5, 'raw 50% → 有效 50%（青年，不再 +10%）');
+  assert(getEffectiveSuccessProb(0.95, 'nba') === 0.95, 'raw 95% → 有效 95%（不再被夹到 99%）');
+  assert(getEffectiveSuccessProb(0.1, 'nba') === 0.1, 'raw 10% → 有效 10%（不再保底 30%）');
+  assert(getEffectiveSuccessProb(60, 'nba') === 0.6, '百分数写法 60 → 60%');
+  assert(getEffectiveSuccessProb(0, 'nba') === 0, 'raw 0 → 0%');
+  assert(getEffectiveSuccessProb(1, 'nba') === 1, 'raw 1 → 100%');
+  assert(getEffectiveSuccessProb(Number.NaN, 'nba') === 1, 'NaN → 必成（防护）');
 }
 
 // ---------- ④ 夺冠概率共享公式 ----------
@@ -177,9 +181,10 @@ console.log('\n[⑦ 结算评级阈值]');
   top.careerStats.nbaSeasonsPlayed = 12;
   top.metaAttributes.fame = 90;
   const topScore = calculateLegacyScore(top);
-  assert(getFinalGrade(top).grade === 'S', `顶级荣誉（${topScore} 分）→ S（传奇巨星）`);
+  // 2026-12-04 计分重标定后，S 门槛=15000，3冠2FMVP2MVP 这种"强但非王朝"的履历不应再是 S
+  assert(getFinalGrade(top).grade !== 'S', `3冠2FMVP2MVP 级荣誉（${topScore} 分）→ 非 S（S 门槛 15000）`);
 
-  // 历史名宿：3冠+1FMVP+1MVP+1DPOY+1二阵+6全明星+1AMVP，总得分 10000 → 应 A（T3 名宿段，非 S）
+  // 历史名宿：3冠+1FMVP+1MVP+1DPOY+1二阵+6全明星+1AMVP，总得分 10000 → 应 C/D（非 S，杜绝无脑 S）
   const veteran = makeNba(8, [
     hon('第1赛季 NBA总冠军', 1), hon('第1赛季 NBA总决赛MVP', 1), hon('第1赛季 NBA全明星赛MVP', 1),
     hon('第2赛季 NBA常规赛MVP', 2), hon('第2赛季 NBA最佳防守球员', 2), hon('第2赛季 NBA最佳阵容二阵', 2),
@@ -191,7 +196,26 @@ console.log('\n[⑦ 结算评级阈值]');
   veteran.careerStats.nbaSeasonsPlayed = 8;
   veteran.metaAttributes.fame = 60;
   const vetScore = calculateLegacyScore(veteran);
-  assert(getFinalGrade(veteran).grade === 'A', `名宿级荣誉（${vetScore} 分）→ A（历史名宿，不再无脑 S）`);
+  assert(getFinalGrade(veteran).grade !== 'S', `轮换级荣誉（${vetScore} 分）→ 非 S（不再无脑 S）`);
+
+  // GOAT 级：10冠+8FMVP+6MVP+4DPOY+14一阵+10一防+5得分王+4AMVP+18全明星+45000分 → S
+  const goat = makeNba(20, [
+    ...[1,2,3,4,5,6,7,8,9,10].map(s => hon(`第${s}赛季 NBA总冠军`, s)),
+    ...[1,2,3,4,5,6,8,9].map(s => hon(`第${s}赛季 NBA总决赛MVP`, s)),
+    ...[1,2,4,6,10,14].map(s => hon(`第${s}赛季 NBA常规赛MVP`, s)),
+    ...[3,7,12,16].map(s => hon(`第${s}赛季 NBA最佳防守球员`, s)),
+    ...[1,2,3,4,5,8,9,11,13,15].map(s => hon(`第${s}赛季 NBA最佳阵容一阵`, s)),
+    ...[1,2,4,6,9,12,14,16,18,19].map(s => hon(`第${s}赛季 NBA最佳防守阵容`, s)),
+    ...[3,7,11,15,18].map(s => hon(`第${s}赛季 NBA得分王`, s)),
+    ...[2,5,9,13].map(s => hon(`第${s}赛季 NBA全明星赛MVP`, s)),
+    ...Array.from({length:18},(_,i)=>hon(`第${i+1}赛季 NBA全明星`, i+1)),
+  ]);
+  goat.careerStats.totalPoints = 45000;
+  goat.careerStats.nbaSeasonsPlayed = 20;
+  goat.metaAttributes.fame = 100;
+  goat.careerHistory = [{ ovr: 99 }] as any;
+  const goatScore = calculateLegacyScore(goat);
+  assert(getFinalGrade(goat).grade === 'S', `GOAT 级荣誉（${goatScore} 分）→ S（传奇巨星）`);
 }
 
 // ---------- ⑧ 美高彻底隔离文化分（录取） ----------

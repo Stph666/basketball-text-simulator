@@ -199,6 +199,7 @@ export const YOUTH_EVENTS: GameEvent[] = [
           return clamp(0.55 + (score - 60) * 0.012, 0.20, 0.92);
         },
         effects: [
+          { type: 'attr', target: 'defense', value: 1, feedback: '家里的叮嘱让你在防守端更肯下功夫。' },
           { type: 'meta', target: 'morale', value: 4, feedback: '母亲看着宿舍墙上你贴的轮换表，眼睛红了却只说了句"汤要凉了"。两桶汤你全喝完了，那晚睡得格外沉。' },
           { type: 'meta', target: 'discipline', value: 2, feedback: '送他们上班车前，父亲塞给你一句："钱不够就说，别的我们自己会。"你在原地站了很久，回馆后把加练又多做了两组。' },
         ],

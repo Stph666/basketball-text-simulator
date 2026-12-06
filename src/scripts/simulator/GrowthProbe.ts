@@ -42,7 +42,7 @@ function runTrace(potential: number, toAge: number) {
     if (yearModifier === 'breakout') hadBreakout = true;
     if (yearModifier === 'wall') hadWall = true;
     p.attributes = attrs;
-    p.ovr = calcOVR(p.attributes);
+    p.ovr = calcOVR(p.attributes, p.position);
     rows.push({
       age,
       ovr: p.ovr,
@@ -90,7 +90,7 @@ function autoAcceptCollege(p: Player): Player {
       np.attributes[attr as CoreAttribute] = Math.min(99, np.attributes[attr as CoreAttribute] + bonus);
     }
   }
-  np.ovr = calcOVR(np.attributes);
+  np.ovr = calcOVR(np.attributes, np.position);
   if (offer.scholarship) np.wealth += 50000;
   return np;
 }
@@ -106,7 +106,7 @@ function autoJoinYouthTeam(p: Player): Player {
   np.attributes.defense = Math.min(99, np.attributes.defense + 2);
   np.attributes.finishing = Math.min(99, np.attributes.finishing + 1);
   np.wealth += 30000;
-  np.ovr = calcOVR(np.attributes);
+  np.ovr = calcOVR(np.attributes, np.position);
   return np;
 }
 
@@ -118,7 +118,7 @@ function autoResolveDraft(p: Player): Player {
     np.draftPosition = null;
     np.isFreeAgent = true;
     np.teamName = '';
-    np.ovr = calcOVR(np.attributes);
+    np.ovr = calcOVR(np.attributes, np.position);
     return np;
   }
   // 与 GrowthBandCheck 对齐：走真实选秀公式（事件条件可能依赖 draftPosition）
@@ -128,7 +128,7 @@ function autoResolveDraft(p: Player): Player {
   np.draftPosition = draft.position;
   np.teamName = draft.team.name;
   np.isFreeAgent = false;
-  np.ovr = calcOVR(np.attributes);
+  np.ovr = calcOVR(np.attributes, np.position);
   return np;
 }
 
@@ -141,7 +141,7 @@ function autoAcceptOffer(p: Player): Player {
   np.teamName = offer.teamName;
   np.isFreeAgent = false;
   np.teamOffers = [];
-  np.ovr = calcOVR(np.attributes);
+  np.ovr = calcOVR(np.attributes, np.position);
   return np;
 }
 

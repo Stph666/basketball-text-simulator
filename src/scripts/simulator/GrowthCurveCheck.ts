@@ -20,6 +20,7 @@ import {
   GROWTH_ARCHETYPE,
 } from '../../utils/growth';
 import { calculateGrowthEfficiency } from '../../utils/progression';
+import { setRandomSeed } from '../../utils/random';
 import { createTestPlayer } from './testData';
 
 let pass = 0;
@@ -54,7 +55,7 @@ function simOvr(p: Player, fromAge: number, toAge: number): number[] {
     c.age = age;
     const { attrs } = calculateGrowth(c);
     c.attributes = attrs;
-    c.ovr = calcOVR(c.attributes);
+    c.ovr = calcOVR(c.attributes, c.position);
     ovrs.push(c.ovr);
   }
   return ovrs;
@@ -113,6 +114,9 @@ console.log('\n[⑥ 成长型双维 v2.1]');
   const e = GROWTH_ARCHETYPE.early, l = GROWTH_ARCHETYPE.late;
   assert(e.growthMult > l.growthMult, `growthMult early ${e.growthMult} > late ${l.growthMult}（早熟年轻长得快）`);
   assert(e.peakShift > l.peakShift, `peakShift early ${e.peakShift} > late ${l.peakShift}（早熟提前衰退）`);
+  // 固定种子：本组是国内最吃随机序列的断言（300 样本 × 4 档），
+  // 换种子后 early/late 的余量会在 1.2~2.6 之间摆动；固定后结果可复现。
+  setRandomSeed('growth-curve-check');
   const samples = 300;
   const avg = (archetype: 'early' | 'late', age: number, potential: number) => {
     let sum = 0;
@@ -149,7 +153,7 @@ console.log('\n[⑦ 衰退属性差异]');
       const p = makePro(createTestPlayer());
       p.age = 32;
       for (const a of CORE_ATTRIBUTES) p.attributes[a] = 80;
-      p.ovr = calcOVR(p.attributes);
+      p.ovr = calcOVR(p.attributes, p.position);
       const { attrs } = calculateGrowth(p);
       sum += p.attributes[attr] - attrs[attr];
     }
@@ -172,7 +176,7 @@ console.log('\n[⑧ 38 岁崩塌保留]');
       const p = makePro(createTestPlayer());
       p.age = age;
       for (const attr of CORE_ATTRIBUTES) p.attributes[attr] = 80;
-      p.ovr = calcOVR(p.attributes);
+      p.ovr = calcOVR(p.attributes, p.position);
       const { attrs } = calculateGrowth(p);
       sum += p.attributes.athleticism - attrs.athleticism;
     }

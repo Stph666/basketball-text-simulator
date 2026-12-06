@@ -13,7 +13,9 @@ import { calculateTeamChampionProb } from '../../utils/simulation';
 import { formatWealth } from '../../utils/format';
 import { sumTrainingFocus } from '../../utils/training';
 import { sumAssetAnnualCost, sumAssetDividend } from '../../utils/careerStats';
+import { getAssetLockState } from '../../utils/assets';
 import { calculateMoraleMultiplier } from '../../utils/progression';
+import type { LastEventResult } from '../../utils/careerCore';
 import { getPotentialGrade } from '../../utils/player';
 
 const POSITION_EMOJI: Record<string, string> = {
@@ -312,11 +314,19 @@ const AssetPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           {AVAILABLE_ASSETS.filter(a => a.type !== 'retirement').map(asset => {
             const owned = player.assets.some(a => a.id === asset.id);
             const canAfford = player.wealth >= asset.upfrontCost;
+            // 2026-12-04 可玩性改造（反馈 #4）：资产有阶段门槛，未达成的显示锁定原因
+            const lock = getAssetLockState(player, asset);
+            const buyable = !owned && canAfford && lock.unlocked;
             return (
-              <div key={asset.id} className={`ar-item ${owned ? 'owned' : ''} ${!canAfford && !owned ? 'locked' : ''}`}>
+              <div key={asset.id} className={`ar-item ${owned ? 'owned' : ''} ${!buyable && !owned ? 'locked' : ''}`}>
                 <div className="ar-item-row">
                   <div>
-                    <div className="ar-item-name">{asset.name}</div>
+                    <div className="ar-item-name">
+                      {asset.name}
+                      {asset.perkDesc && (
+                        <span className="ar-item-perk">{asset.perkDesc}</span>
+                      )}
+                    </div>
                     <div className="ar-item-desc">{asset.desc}</div>
                     <div className="ar-item-costs">
                       首付 <b>{formatWealth(asset.upfrontCost)}</b>
@@ -329,13 +339,16 @@ const AssetPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         </>
                       ) : null}
                     </div>
+                    {!owned && !lock.unlocked && (
+                      <div className="ar-item-lock">🔒 解锁条件：{lock.reason}</div>
+                    )}
                   </div>
                   <button
-                    className={`btn btn-sm ${owned || !canAfford ? 'btn-secondary' : 'btn-success'}`}
-                    disabled={owned || !canAfford}
+                    className={`btn btn-sm ${buyable ? 'btn-success' : 'btn-secondary'}`}
+                    disabled={!buyable}
                     onClick={() => buyAsset(asset.id)}
                   >
-                    {owned ? '已拥有' : !canAfford ? '资金不足' : '购买'}
+                    {owned ? '已拥有' : !lock.unlocked ? '未解锁' : !canAfford ? '资金不足' : '购买'}
                   </button>
                 </div>
               </div>
@@ -409,10 +422,11 @@ const PhaseTrigger: React.FC = () => {
 export const CareerHub: React.FC = () => {
   const {
     player, activeEvent, yearEvents, eventIndex, allEventsResolved,
+    lastEventResult,
     stageTransition, draftResult, showDraft, showFreeAgency,
     seasonJustCompleted, seasonResult,
     showCollegeOffers, showCbaYouth,
-    newsBriefing, seasonHonorsPopup,
+    newsBriefing, seasonHonorsPopup, awardRaces,
     startCareer, advanceSeason, handleDraft,
     acceptOffer, setScreen, handleFreeAgency,
     acceptCollegeOffer, acceptCollegeOfferById, setVerbalCommitment, clearVerbalCommitment,
@@ -420,10 +434,11 @@ export const CareerHub: React.FC = () => {
     clearDraftResult, dismissSeasonHonors, retire,
   } = useGameStore(useShallow(s => ({
     player: s.player, activeEvent: s.activeEvent, yearEvents: s.yearEvents, eventIndex: s.eventIndex, allEventsResolved: s.allEventsResolved,
+    lastEventResult: s.lastEventResult,
     stageTransition: s.stageTransition, draftResult: s.draftResult, showDraft: s.showDraft, showFreeAgency: s.showFreeAgency,
     seasonJustCompleted: s.seasonJustCompleted, seasonResult: s.seasonResult,
     showCollegeOffers: s.showCollegeOffers, showCbaYouth: s.showCbaYouth,
-    newsBriefing: s.newsBriefing, seasonHonorsPopup: s.seasonHonorsPopup,
+    newsBriefing: s.newsBriefing, seasonHonorsPopup: s.seasonHonorsPopup, awardRaces: s.awardRaces,
     startCareer: s.startCareer, advanceSeason: s.advanceSeason, handleDraft: s.handleDraft,
     acceptOffer: s.acceptOffer, setScreen: s.setScreen, handleFreeAgency: s.handleFreeAgency,
     acceptCollegeOffer: s.acceptCollegeOffer, acceptCollegeOfferById: s.acceptCollegeOfferById,
@@ -435,6 +450,58 @@ export const CareerHub: React.FC = () => {
   const [recruitOpen, setRecruitOpen] = useState(false);
 
   const [showAssetPanel, setShowAssetPanel] = useState(false);
+
+  /**
+   * 已读过的「事件结果」对象引用。store 的 advanceSeason 不会清空 lastEventResult，
+   * 若不记住已读结果，推进新赛季后会把上一季最后一条结果重新弹出来。
+   * 用对象引用比较（每次 resolveEvent 都会生成新对象），比字符串指纹更精确。
+   */
+  const [dismissedResult, setDismissedResult] = useState<LastEventResult | null>(null);
+
+  // 是否处于其它模态流程（选秀/报价/自由市场/转会等），用于避免事件弹窗叠层
+  const busy = !!player && (
+    showFreeAgency || player.isFreeAgent ||
+    showDraft || showCollegeOffers || showCbaYouth ||
+    stageTransition || !!draftResult
+  );
+
+  // 与下面各 render 函数的显示条件严格一一对应（防止遮罩层空着却挡住页面）
+  const hasFlowModal = !!player && (
+    (showCollegeOffers && !!player.collegeOffers) ||
+    (recruitOpen && !!player.usRecruit) ||
+    showDraft || !!draftResult || showCbaYouth ||
+    (showFreeAgency || (player.isFreeAgent && !player.contract)) ||
+    (stageTransition && !showDraft && !showFreeAgency && !showCollegeOffers && !showCbaYouth)
+  );
+
+  /**
+   * 阶段弹窗（PhaseTrigger 的精力分配/训练重点、资产配置面板）是否正在显示。
+   * 这些都渲染在 DOM 里而不是 store 里，用 MutationObserver 观察 `.phase-modal-overlay`
+   * 是否挂载，避免「精力分配」和「事件」两个模态同时叠在屏幕上。
+   */
+  const [phaseModalOpen, setPhaseModalOpen] = useState(false);
+  useEffect(() => {
+    const sync = () => setPhaseModalOpen(!!document.querySelector('.phase-modal-overlay'));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
+  // 事件模态：有事件待选择，或有结果待确认（且不是已读结果）
+  // 与「赛季荣誉」「阶段弹窗」互斥，避免多层模态叠加
+  const showEventModal = !busy && !hasFlowModal && !phaseModalOpen
+    && !(seasonHonorsPopup && seasonHonorsPopup.length > 0)
+    && (!!activeEvent || (!!lastEventResult && lastEventResult !== dismissedResult));
+
+  // 模态打开时锁背景滚动（复用全局 body.modal-open）
+  useEffect(() => {
+    if (!showEventModal) return;
+    document.body.classList.add('modal-open');
+    return () => {
+      document.body.classList.remove('modal-open');
+    };
+  }, [showEventModal]);
 
   if (!player) return null;
 
@@ -452,12 +519,6 @@ export const CareerHub: React.FC = () => {
   const totalEvents = yearEvents.length;
   const completedEvents = eventIndex;
 
-  // 是否在某个 modal 状态(用于隐藏事件栈与推进按钮)
-  const busy =
-    showFreeAgency || player.isFreeAgent ||
-    showDraft || showCollegeOffers || showCbaYouth ||
-    stageTransition || !!draftResult;
-
   return (
     <div className="career-hub-screen">
       {seasonHonorsPopup && seasonHonorsPopup.length > 0 && (
@@ -470,6 +531,53 @@ export const CareerHub: React.FC = () => {
                 <div key={i} className="honors-item">{h.title}</div>
               ))}
             </div>
+            {/* 2026-12-05 奖项评选明细：告诉你"在和谁争、差多少分"，
+                而不是只丢一个结果。借鉴 PP 的全联盟排名揭晓节奏。 */}
+            {awardRaces && awardRaces.length > 0 && (
+              <div style={{ marginTop: 14, textAlign: 'left' }}>
+                <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 6 }}>
+                  本赛季联盟评选（共 {awardRaces[0]?.poolSize ?? 0} 名候选人）
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  {awardRaces.map(r => {
+                    const inRace = r.userRank > 0;
+                    const topGap = r.top[0] && !r.top[0].isUser
+                      ? +(r.top[0].score - r.userScore).toFixed(1)
+                      : 0;
+                    return (
+                      <div key={r.key} style={{
+                        display: 'flex', alignItems: 'center', gap: 8,
+                        padding: '6px 9px', borderRadius: 8,
+                        background: r.won ? 'rgba(255, 200, 60, 0.16)' : 'rgba(255,255,255,0.05)',
+                        border: r.won ? '1px solid rgba(255, 200, 60, 0.45)' : '1px solid transparent',
+                      }}>
+                        <span style={{ fontSize: 12, width: 96, flexShrink: 0, opacity: 0.85, whiteSpace: 'nowrap' }}>{r.label}</span>
+                        <span style={{
+                          fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
+                          color: r.won ? '#ffd166' : inRace ? 'var(--text)' : 'rgba(255,255,255,0.35)',
+                        }}>
+                          {inRace ? `#${r.userRank}` : '未进榜'}
+                        </span>
+                        {inRace && topGap > 0 && (
+                          <span style={{ fontSize: 11, opacity: 0.55, whiteSpace: 'nowrap' }}>
+                            差 {topGap} 分
+                          </span>
+                        )}
+                        {r.won && <span style={{ fontSize: 11, color: '#ffd166', whiteSpace: 'nowrap' }}>获奖</span>}
+                        {r.top[0] && (
+                          <span style={{
+                            fontSize: 11, opacity: 0.45, marginLeft: 'auto', minWidth: 0,
+                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                          }}>
+                            {r.top[0].name}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <button className="btn btn-primary btn-lg" onClick={dismissSeasonHonors}>确认</button>
           </div>
         </div>
@@ -499,6 +607,7 @@ export const CareerHub: React.FC = () => {
                   style={{ marginTop: 6, cursor: 'help' }}
                 >
                   上限 {player.potential} · {getPotentialGrade(player.potential)}
+                  {player.potentialGrown ? ` · 已练出 +${player.potentialGrown}` : ''}
                 </div>
               </div>
             </div>
@@ -697,15 +806,22 @@ export const CareerHub: React.FC = () => {
             </div>
           </div>
 
-          {/* 各种 modal 状态卡片 */}
-          {renderCollegeOffers(player, showCollegeOffers, acceptCollegeOffer, acceptCollegeOfferById, acceptFallbackCollege, endCareerScrew)}
-          {renderRecruitPanel(player, recruitOpen, () => setRecruitOpen(false), setVerbalCommitment, clearVerbalCommitment)}
-          {renderCbaYouthSelection(player, showCbaYouth, CBA_TEAMS, chooseCbaYouthTeam)}
-          {renderStageTransition(player, stageTransition, showDraft, showFreeAgency, showCollegeOffers, showCbaYouth, startCareer)}
-          {renderDraft(showDraft, player, handleDraft)}
-          {renderDraftResult(draftResult, player, clearDraftResult, formatSalary)}
-          {renderFreeAgency(player, showFreeAgency || (player.isFreeAgent && !player.contract), NBA_TEAMS, EUROLEAGUE_TEAMS, CBA_TEAMS,
-                            acceptOffer, formatSalary, handleFreeAgency)}
+          {/* 各种 modal 状态卡片 — 2026-12 改造：固定单页后这些卡片不再占文档流，
+              而是浮在固定遮罩层上（避免撑高 career-main 把页面顶出滚动条） */}
+          {hasFlowModal && (
+            <div className="career-flow-overlay">
+              <div className="career-flow-stack">
+                {renderCollegeOffers(player, showCollegeOffers, acceptCollegeOffer, acceptCollegeOfferById, acceptFallbackCollege, endCareerScrew)}
+                {renderRecruitPanel(player, recruitOpen, () => setRecruitOpen(false), setVerbalCommitment, clearVerbalCommitment)}
+                {renderCbaYouthSelection(player, showCbaYouth, CBA_TEAMS, chooseCbaYouthTeam)}
+                {renderStageTransition(player, stageTransition, showDraft, showFreeAgency, showCollegeOffers, showCbaYouth, startCareer)}
+                {renderDraft(showDraft, player, handleDraft)}
+                {renderDraftResult(draftResult, player, clearDraftResult, formatSalary)}
+                {renderFreeAgency(player, showFreeAgency || (player.isFreeAgent && !player.contract), NBA_TEAMS, EUROLEAGUE_TEAMS, CBA_TEAMS,
+                                  acceptOffer, formatSalary, handleFreeAgency)}
+              </div>
+            </div>
+          )}
 
           {/* 赛季结果 */}
           {seasonJustCompleted && seasonResult && !stageTransition && (
@@ -773,24 +889,6 @@ export const CareerHub: React.FC = () => {
             </div>
           )}
 
-          {/* 事件区 */}
-          {!busy && (
-            <div className="card event-area">
-              <EventCard />
-              {!activeEvent && !allEventsResolved && (
-                <div className="event-placeholder">事件准备中…</div>
-              )}
-              {!activeEvent && allEventsResolved && totalEvents > 0 && (
-                <div className="event-placeholder">
-                  ✅ 所有事件已处理 · 点击右上"推进赛季"继续
-                </div>
-              )}
-              {!activeEvent && totalEvents === 0 && (
-                <div className="event-placeholder">本年暂无事件,可以直接推进赛季</div>
-              )}
-            </div>
-          )}
-
           {/* 生涯历史 */}
           {player.careerHistory.length > 0 && (
             <div className="card history-card">
@@ -829,6 +927,18 @@ export const CareerHub: React.FC = () => {
           )}
         </main>
       </div>
+
+      {/* 事件模态：有事件待选 / 有结果待确认时从屏幕中央弹出，不再常驻占用版面 */}
+      {showEventModal && (
+        <div className="event-modal-overlay">
+          <div className="event-modal" role="dialog" aria-modal="true">
+            <EventCard
+              key={activeEvent ? `event-${activeEvent.id}` : 'event-result'}
+              onResultDismiss={() => setDismissedResult(lastEventResult)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

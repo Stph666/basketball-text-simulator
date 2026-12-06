@@ -19,6 +19,7 @@ const SUITES = [
   'GrowthCurveCheck',
   'HonorsCheck',
   'PotentialCapCheck',
+  'AwardsCheck',
 ];
 
 let failed = 0;

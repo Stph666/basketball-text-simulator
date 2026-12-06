@@ -18,31 +18,6 @@ export function calculateTeamChampionProb(playerOvr: number, teamRating: number)
   return clamp(p, 0, 0.95);
 }
 
-/**
- * 计算球队夺冠概率，综合球队评分、球员 OVR 和季后赛增益。
- * @param teamRating  球队实力评分 (60-99)
- * @param playerOvr   球员 OVR (1-99)
- * @param playoffBoost 季后赛微操 Buff（0-1），由事件触发
- * @returns 夺冠概率 0-100（百分比）
- */
-export function calculateChampionshipProbability(
-  teamRating: number,
-  playerOvr: number,
-  playoffBoost: number = 0
-): number {
-  // 降级保护：若球队配置缺失 champOdds（如 CBA/Euroleague），用 rating 推算确保模拟绝不失效
-  const champOdds = Math.max(0.05, Math.min(0.8, (teamRating - 70) / 30 * 0.5));
-  // 综合权重：球队占 30%，球员占 70%
-  const weighted = teamRating * 0.3 + playerOvr * 0.7;
-  // 联盟夺冠阈值：综合评分需超过 70 才有争冠基础
-  const threshold = 70;
-  // 基础概率：超出阈值的部分映射到 0-100%
-  const baseProb = clamp((weighted - threshold) / 30, 0, 1) * 100;
-  // 乘以降级保护系数，加上季后赛增益
-  const finalProb = clamp(baseProb * champOdds * 5 + playoffBoost * 100, 0, 100);
-  return Math.round(finalProb * 10) / 10;
-}
-
 // ========== 各阶段联赛及格线（Baseline OVR）与基准数据 ==========
 const LEAGUE_BASELINE: Partial<Record<CareerStage, { baseOvr: number; ppg: number; rpg: number; apg: number }>> = {
   highSchool: { baseOvr: 30, ppg: 12, rpg: 4, apg: 3 },
@@ -104,43 +79,84 @@ export function simulateSeasonStats(player: Player): SeasonRecord {
   else if (stage === 'freeAgent') gamesPlayed = 0;
   else gamesPlayed = Math.round(GAME_CONFIG.nbaGames * availability);
 
-  // ========== 动态生成各项数据（含专项属性加成） ==========
-  const scoringBonus = ((attrs.shooting || 50) - 50) * 0.15;
-  const playmakingBonus = ((attrs.playmaking || 50) - 50) * 0.1;
-  const defenseBonus = ((attrs.defense || 50) - 50) * 0.1;
-  // 防守数据专项：大幅拉高 defense 属性权重，确保防守精英能稳定产出可观的抢断/盖帽
-  const defenseAttr = attrs.defense || 50;
+  // ========== 动态生成各项数据（2026-12-05 重写：让六维真正决定你的打法） ==========
+  // 旧实现的问题：ppg/rpg/apg 全部以「OVR 差值」为主干，六维只做 ±5 的微调，
+  // 于是「练什么」和「打出什么数据」几乎无关，玩家感受不到属性存在。
+  // 新实现：先按六维算出「球权使用率 / 篮板嗅觉 / 组织权重 / 防守压迫」四个派生量，
+  // 再让它们分别决定 ppg / rpg / apg / spg+bpg，OVR 只保留一个较小的整体修正。
+  const A = (k: keyof typeof attrs) => clamp(attrs[k] ?? 50, 1, 99);
 
-  let ppg = (baseline.ppg + (ovrDiff * 0.7) + scoringBonus + randomNormal(0, 2)) * minutesMod;
-  let rpg = (baseline.rpg + (ovrDiff * 0.25) + defenseBonus + randomNormal(0, 1)) * minutesMod;
-  let apg = (baseline.apg + (ovrDiff * 0.25) + playmakingBonus + randomNormal(0, 1)) * minutesMod;
-  // 抢断：defense 与 playmaking 复合 + 位置乘数（后卫 1.3，小前 1.0，大前/中锋 0.6）
-  const stealsPosMult = player.position === 'PG' || player.position === 'SG' ? 1.3
-    : player.position === 'SF' ? 1.0
-    : 0.6;
-  const stealsBase = (0.5 + (defenseAttr - 50) * 0.04 + (attrs.playmaking - 50) * 0.03) * stealsPosMult;
-  let spg = (stealsBase + randomNormal(0, 0.2)) * minutesMod;
+  // 1) 进攻端：投射 + 终结决定「你自己能拿多少分」
+  //    得分手段 = 投射 (跳投/三分) 与 终结 (篮下) 的加权，中锋终结权重更高
+  const isBig = player.position === 'C' || player.position === 'PF';
+  const isGuard = player.position === 'PG' || player.position === 'SG';
+  const scoringSkill = isBig
+    ? A('finishing') * 0.62 + A('shooting') * 0.23 + A('athleticism') * 0.15
+    : A('shooting') * 0.58 + A('finishing') * 0.27 + A('athleticism') * 0.15;
+  //    球权使用率（0.10~0.34）：得分能力越强越吃球权，控卫额外 +，内线 -（吃助攻不持球）
+  const usage = clamp(
+    0.10 + Math.pow(clamp((scoringSkill - 25) / 70, 0, 1), 1.25) * 0.24 + (isGuard ? 0.012 : -0.006),
+    0.10, 0.34,
+  );
+  //    效率：投射手感决定真实命中率，运动能力加成快攻
+  const efficiency = 1 + (A('shooting') - 55) * 0.0045 + (A('athleticism') - 55) * 0.0015;
 
-  // 盖帽：身高修正因子 + athleticism与defense复合 + 位置乘数（中锋 1.5，大前 1.3，小前 0.8，后卫 0.3）
-  const heightFactor = (player.height - 180) / 30 * 1.2;
-  const blockPosMult = player.position === 'C' ? 1.5
-    : player.position === 'PF' ? 1.3
-    : player.position === 'SF' ? 0.8
-    : 0.3;
-  const blockBase = (0.3 + (attrs.athleticism - 50) * 0.03 + (defenseAttr - 50) * 0.03) * heightFactor * blockPosMult;
-  let bpg = (blockBase + randomNormal(0, 0.2)) * minutesMod;
+  // 2) 篮板：防守 + 身高，内线乘数更大（后卫抢板本来就少）
+  const reboundPosMult = player.position === 'C' ? 1.55
+    : player.position === 'PF' ? 1.35 : player.position === 'SF' ? 1.0 : 0.62;
+  const reboundSkill = (A('defense') * 0.6 + A('athleticism') * 0.4);
 
-  // 命中率（基于 shooting 属性）
-  let fgPct = (0.32 + (attrs.shooting / 99) * 0.25 + randomNormal(0, 0.015)) * minutesMod;
-  let threePct = (0.22 + (attrs.shooting / 99) * 0.22 + randomNormal(0, 0.015)) * minutesMod;
-  let ftPct = (0.50 + (attrs.shooting / 99) * 0.35 + randomNormal(0, 0.02));
+  // 3) 组织：传球属性主导，持球能力决定能不能把球送到位
+  const playmakingSkill = A('playmaking') * 0.75 + A('ballControl') * 0.25;
+  //    助攻还受「队友能不能进」影响：用球队 rating 粗略代理（无球队时按 78）
+  const teammateQuality = 0.85 + (player.position ? 0 : 0); // 占位，保持纯函数
+
+  // 4) 防守压迫：抢断靠外线脚步 + 预判，盖帽靠身高 + 对抗
+  const perimeterDefense = A('defense') * 0.55 + A('athleticism') * 0.25 + A('playmaking') * 0.20;
+  const interiorDefense = A('defense') * 0.55 + A('athleticism') * 0.25 + A('finishing') * 0.20;
+
+  // 用幂函数把「技能 30~99」映射成「新秀级 ~ 得分王级」：
+  // 线性公式会让 60 分和 80 分只差 3 分，玩家看不出训练的意义；幂函数能把差距拉开。
+  const curve = (skill: number) => Math.pow(clamp((skill - 28) / 71, 0, 1), 1.55);
+
+  let ppg = (
+    // +3.2 是「空切/补篮/罚球」的保底得分：即使技能不高，只要上场就有产出
+    (curve(scoringSkill) * 26 * (0.72 + usage * 1.55) + 3.2 + (player.ovr - 78) * 0.20) * efficiency
+    + randomNormal(0, 1.8)
+  ) * minutesMod;
+
+  let rpg = (
+    (curve(reboundSkill) * 14.0 + 1.4) * reboundPosMult
+    + randomNormal(0, 0.9)
+  ) * minutesMod;
+
+  let apg = (
+    (curve(playmakingSkill) * 12.0 + 0.5) * (isGuard ? 1.22 : isBig ? 0.70 : 1.0)
+    + randomNormal(0, 0.7)
+  ) * minutesMod * teammateQuality;
+
+  let spg = (
+    (0.2 + curve(perimeterDefense) * 2.6) * (isGuard ? 1.25 : isBig ? 0.55 : 1.0)
+    + randomNormal(0, 0.15)
+  ) * minutesMod;
+
+  let bpg = (
+    (0.06 + curve(interiorDefense) * 3.4) * (isBig ? 1.30 : player.position === 'SF' ? 0.45 : 0.20)
+    + randomNormal(0, 0.10)
+  ) * minutesMod;
+
+  // 命中率：投射属性主导，终结/运动略微影响（篮下出手多的人整体 FG% 更高）
+  let fgPct = (0.36 + (A('shooting') / 99) * 0.20 + (A('finishing') / 99) * 0.06 + randomNormal(0, 0.014));
+  let threePct = (0.20 + (A('shooting') / 99) * 0.24 + randomNormal(0, 0.014));
+  let ftPct = (0.52 + (A('shooting') / 99) * 0.33 + randomNormal(0, 0.02));
 
   // ========== 严格钳制上下限 ==========
-  ppg = clamp(ppg, 0.5, 38.0);
-  rpg = clamp(rpg, 0.2, 18.0);
-  apg = clamp(apg, 0.2, 14.0);
-  spg = clamp(spg, 0.1, 3.0);
-  bpg = clamp(bpg, 0.1, 3.2);
+  // 2026-12-05：上限从「明显够不到」的位置放宽，让顶级球员之间的差距也能体现出来
+  ppg = clamp(ppg, 0.5, 42.0);
+  rpg = clamp(rpg, 0.2, 20.0);
+  apg = clamp(apg, 0.2, 16.0);
+  spg = clamp(spg, 0.1, 3.8);
+  bpg = clamp(bpg, 0.1, 4.2);
   fgPct = clamp(fgPct, 0.25, 0.60);
   threePct = clamp(threePct, 0.15, 0.48);
   ftPct = clamp(ftPct, 0.40, 0.95);

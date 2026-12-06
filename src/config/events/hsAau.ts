@@ -227,6 +227,7 @@ export const HS_AAU_EVENTS: GameEvent[] = [
         text: '暂缓签约，先专注赛场打出名堂',
         probability: 0.9,
         effects: [
+          { type: 'wealth', target: 'wealth', value: 2, feedback: '你只收了能收的部分，账户里多了第一笔像样的钱。' },
           { type: 'meta', target: 'fame', value: 4, feedback: '你礼貌婉拒了品牌方的邀请，专心备战。这份淡定反而让品牌方对你评价更高。' },
           { type: 'meta', target: 'purity', value: 2, feedback: '你保持着职业球员的纯粹与专注，形象干净。' },
         ],
@@ -266,12 +267,12 @@ export const HS_AAU_EVENTS: GameEvent[] = [
         effects: [
           { type: 'usRecruit', target: 'unlockStar', value: 0, feedback: '你在全美直播中完成了数次暴力美学暴扣与关键绝杀！247Sports 评级官将你列入全国榜单——此后你的星级将按此刻真实水准评定，随实力自由浮动。' },
           { type: 'meta', target: 'fame', value: 20, feedback: '一夜之间，你的集锦刷爆了全美高中篮球圈。' },
-          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'champion' },
+          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'champion', feedback: 'AAU 全国总决赛的冠军奖杯上，刻下了你们球队的名字。' },
           { type: 'honor', target: 'aauChampion', value: 1, feedback: '你率领俱乐部问鼎 AAU 全国总决赛，夏季赛场的王者非你莫属。' },
         ],
         failureEffects: [
           { type: 'meta', target: 'fame', value: 5, feedback: '你略显紧张，表现中规中矩，但至少让球探记住了你的名字。封星还需更高舞台。' },
-          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'finalist', feedback: 'AAU 全国总决赛惜败，但这个夏天你不会一无所获。' },
         ],
       },
       {
@@ -279,7 +280,7 @@ export const HS_AAU_EVENTS: GameEvent[] = [
         probability: 1,
         effects: [
           { type: 'meta', target: 'morale', value: 3, feedback: '你选择稳步成长，把注意力放回训练馆。星级的提升，可以等更高的舞台。' },
-          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'finalist' },
+          { type: 'seasonCompetition', target: 'hs_aau_league', value: 'finalist', feedback: 'AAU 全国总决赛惜败，但这个夏天你不会一无所获。' },
         ],
       },
     ],
@@ -318,6 +319,7 @@ export const HS_AAU_EVENTS: GameEvent[] = [
         probability: 0.80,
         dynamicProb: (p: Player) => Math.min(0.95, Math.max(0.60, 0.80 + (p.discipline - 50) * 0.006)),
         effects: [
+          { type: 'attr', target: 'athleticism', value: 1, feedback: '全勤的夏训把体能底子垫厚了一层。' },
           { type: 'meta', target: 'discipline', value: 6, feedback: '你坐在教室里补完了所有笔记，教务处把你的名字从警告名单上划掉了。' },
           { type: 'meta', target: 'morale', value: 4, feedback: '班主任破天荒地在走廊上跟你聊了十分钟篮球，说他儿子也是你的球迷。' },
         ],
