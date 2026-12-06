@@ -152,9 +152,12 @@ export const CROSS_STAGE_EVENTS: GameEvent[] = [
   isGood: true,
   stage: ['nba', 'nbaRookie'],
   gamePhase: 'offseason',
-  weight: 2,
+  // 2026-12 调整（用户反馈「每季都是同样的事件」）：这条原本 isGuaranteed，
+  // 等于每个 NBA 赛季的休赛期都强制占掉一个名额（每段生涯固定 3 次），
+  // 让休赛期看起来像固定节目。改为普通权重竞争后它仍会因为 weight 偏高而常见，
+  // 但不再霸占名额，休赛期能抽出其它老将事件。
+  weight: 3.2,
   minAge: 20,
-  isGuaranteed: true,
   maxTriggersPerCareer: 3,
   choices: [
       {
